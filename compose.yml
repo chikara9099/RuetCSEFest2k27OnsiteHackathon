@@ -44,7 +44,11 @@ services:
 
   web:
     profiles: [web]
-    build: {context: ., dockerfile: infra/web.Dockerfile}
+    build:
+      context: .
+      dockerfile: infra/web.Dockerfile
+      # TODO(C): change the default to 0 when the portal's routes exist. We must NOT submit sample data.
+      args: {VITE_MOCK: "${VITE_MOCK:-1}"}
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-http://}
     ports: ["${WEB_HTTP_BIND:-80:80}", "${WEB_HTTPS_BIND:-443:443}"]
