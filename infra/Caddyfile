@@ -1,0 +1,16 @@
+{$SITE_ADDRESS} {
+	encode gzip
+
+	# The city's events, health and the portal API go to the backend. Never redirect these.
+	@backend path /events /health /api/*
+	handle @backend {
+		reverse_proxy api:8000
+	}
+
+	# Everything else is the React portal.
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

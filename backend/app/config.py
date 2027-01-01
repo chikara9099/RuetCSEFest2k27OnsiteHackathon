@@ -1,0 +1,23 @@
+"""Every setting comes from the environment. Nothing else reads environment variables."""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=("../.env", ".env"), extra="ignore")
+
+    city_url: str = "http://127.0.0.1:12027"
+    city_key: SecretStr = SecretStr("")
+    openai_api_key: SecretStr = SecretStr("")
+    brain: Literal["fake", "real"] = "fake"
+    database_url: str = "postgresql+asyncpg://golden:change-me@127.0.0.1:5433/golden"
+    commit_sha: str = "dev"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

@@ -419,6 +419,8 @@ Merge to `main` at least every 45 minutes, and keep `main` running. When you use
 
 ### The line between Engine and Brain
 
+The full, current version is in `backend/app/contracts/`. This is the heart of it:
+
 ```python
 class CityReader(Protocol):
     """Read-only, cached and rate-limited. The Engine provides it."""
@@ -438,7 +440,7 @@ class HoldMoney(BaseModel):
     decision_id: UUID
 
 
-Goal = HoldMoney | LiftFreeze | AskCaller | WatchAccount | Reply | CloseCase
+Goal = HoldMoney | LiftFreeze | AskCaller | SendCode | WatchAccount | Reply | CloseCase
 
 
 class Decision(BaseModel):
@@ -458,6 +460,8 @@ class Assessment(BaseModel):
     goals: list[Goal]
     decisions: list[Decision]
     money_map: MoneyMap
+    join_case: UUID | None           # this message belongs to that other case
+    linked_cases: dict[UUID, str]    # other victims and the criminal account we share
 
 
 async def assess(case: CaseView, city: CityReader) -> Assessment:
@@ -524,7 +528,7 @@ Notices live in their own table, and the rule book has no access to it. So a not
 
 ## 11. Work for each person
 
-### Person A: Engine
+### Person A: Engine (rayhannn2003)
 
 | Start | Build | Done when |
 |---|---|---|
@@ -536,7 +540,7 @@ Notices live in their own table, and the rule book has no access to it. So a not
 | 2:30 PM | Ghost requests, restart recovery, rule change | The Old Harbour case never double-freezes. Killing the worker mid-run loses nothing |
 | 3:00 PM | Two runs at once, failure drills on the server | Checkpoint 5 |
 
-### Person B: Brain
+### Person B: Brain (chikara9099)
 
 | Start | Build | Done when |
 |---|---|---|
@@ -548,7 +552,7 @@ Notices live in their own table, and the rule book has no access to it. So a not
 | 2:30 PM | Release and complaint check, then the `judge` for close calls | One honest and one false release request in tests 3 and 6 come out right |
 | 3:00 PM | `extract_rule`, then tune the points with the evals | The rule change in test-6 is handled |
 
-### Person C: Portal
+### Person C: Portal (bayazid33)
 
 | Start | Build | Done when |
 |---|---|---|
@@ -674,7 +678,7 @@ Two marks each. All four come almost free from this design.
 |---|---|
 | **LLM access** | **Decided: OpenAI API, all models.** The key comes later, as `OPENAI_API_KEY` in `.env`, never in chat or git. Still to check: credit and rate limit |
 | **Server** | **Decided: rayhannn2003's VPS.** Check now: Linux, at least 2 CPUs and 4 GB memory, Docker with Compose, ports 80 and 443 open from the internet, and SSH access for all three of us |
-| **Who is A, B and C** | A: most comfortable with async Python. B: best at prompts and data. C: best at React |
+| **Who is A, B and C** | **Decided:** A is rayhannn2003, B is chikara9099, C is bayazid33. The VPS is A's and C deploys to it, so C needs SSH access first |
 | **Web address** | A free name that points to the server, with HTTPS from Caddy |
 | **Team reference** | Each of us registers it on our own Test Runner. The same reference gives the same key everywhere **[docs]** |
 

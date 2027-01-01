@@ -1,0 +1,61 @@
+# Everyday:   docker compose up -d --build
+# Server:     docker compose --profile web up -d --build
+# Rehearsal:  docker compose --profile web --profile rehearsal up -d
+x-backend: &backend
+  build: ./backend
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql+asyncpg://golden:${POSTGRES_PASSWORD}@db:5432/golden
+  extra_hosts: ["host.docker.internal:host-gateway"]
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: golden
+      POSTGRES_DB: golden
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: ["db-data:/var/lib/postgresql/data"]
+    ports: ["127.0.0.1:5433:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U golden -d golden"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+
+  create-tables:
+    <<: *backend
+    command: ["python", "-m", "app.db.create_tables"]
+    depends_on: {db: {condition: service_healthy}}
+
+  api:
+    <<: *backend
+    depends_on: {create-tables: {condition: service_completed_successfully}}
+    ports: ["127.0.0.1:8000:8000"]
+    restart: unless-stopped
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker"]
+    depends_on: {create-tables: {condition: service_completed_successfully}}
+    restart: unless-stopped
+
+  web:
+    profiles: [web]
+    build: {context: ., dockerfile: infra/web.Dockerfile}
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-http://}
+    ports: ["80:80", "443:443"]
+    volumes: ["caddy-data:/data"]
+    depends_on: [api]
+    restart: unless-stopped
+
+  # Dashboard through an SSH tunnel. Register the backend as http://api:8000/events
+  test-runner:
+    profiles: [rehearsal]
+    image: naim145/byte-city-test-runner
+    ports: ["127.0.0.1:12027:12027"]
+
+volumes:
+  db-data:
+  caddy-data:
