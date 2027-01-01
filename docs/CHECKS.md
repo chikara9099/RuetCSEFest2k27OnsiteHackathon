@@ -9,6 +9,7 @@ The front-end address and the logins are in our submission form. How it all work
 | Admin | **Overview** | Money stolen and held, urgent and unsure cases, failures, AI cost |
 | Admin | **Banks** | Approve or suspend a bank. Its portal opens or closes within seconds, and the cases carry on |
 | Admin | **Activity** | Everything across all banks, failures first |
+| Admin | **Learning** | What officers corrected, and a button to stop learning from one correction |
 | Admin | **LLM cost** | The total, and the cost of each job, model and case |
 | Bank officer | **Cases**, then any case | What happened, what we held, why, what we were unsure about, and every step with its time and result |
 | Bank officer | **Freezes** | How long each temporary freeze still lasts |
@@ -36,10 +37,11 @@ When money from two victims reached the same account, both cases say so.
 
 1. Sign in as a bank officer and open a case with a decision about an account at that bank.
 2. Choose **Mark as wrong**, write why, and save.
-3. Play a similar problem, with a decision about an account at the same bank and with similar signs.
+3. Play a similar problem, with the same decision about an account at the same bank and with similar signs.
 4. That decision shows "Used officer correction" with your reason.
+5. Sign in as the admin and open **Learning**. Choose **Stop learning from it**, and the next decisions no longer use it.
 
-A correction moves a later score by one point at most, so a single bad correction can't switch off the protection.
+All corrections together move a later score by one point at most, so bad corrections can't switch off the protection. For a close call, the AI judge also reads a short lesson from them, and it can move a score by two points at most.
 
 ### Private logs
 

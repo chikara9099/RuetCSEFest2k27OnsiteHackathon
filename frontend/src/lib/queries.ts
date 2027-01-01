@@ -6,6 +6,7 @@ import type {
   BankRow,
   CaseDetail,
   CaseRow,
+  Correction,
   Costs,
   DocumentRow,
   Freeze,
@@ -46,6 +47,9 @@ export const useOverview = (runId?: string) => useRunQuery<Overview>('overview',
 export const useActivity = (runId?: string) => useRunQuery<ActivityItem[]>('activity', '/api/admin/activity', runId)
 export const useCosts = (runId?: string) => useRunQuery<Costs>('costs', '/api/admin/costs', runId)
 export const useBanks = (runId?: string) => useRunQuery<BankRow[]>('banks', '/api/admin/banks', runId)
+
+export const useCorrections = () =>
+  useQuery({ queryKey: ['corrections'], queryFn: () => api<Correction[]>('/api/admin/corrections') })
 
 export const useCase = (id: string) =>
   useQuery({ queryKey: ['case', id], queryFn: () => api<CaseDetail>(`/api/cases/${encodeURIComponent(id)}`) })
@@ -93,6 +97,10 @@ export const useSignOut = () =>
 export const useSetBankAccess = () =>
   useChange((input: { bank: string; action: 'approve' | 'suspend' }) =>
     sendJson('POST', `/api/admin/banks/${input.bank}/${input.action}`),
+  )
+export const useSetLearning = () =>
+  useChange((input: { id: string; learning: boolean }) =>
+    sendJson('PUT', `/api/admin/corrections/${input.id}/learning`, { learning: input.learning }),
   )
 export const useSaveNotice = () =>
   useChange(({ id, ...notice }: NoticeInput & { id?: string }) =>

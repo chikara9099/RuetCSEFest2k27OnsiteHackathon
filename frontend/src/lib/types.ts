@@ -216,6 +216,18 @@ export type ActivityItem = {
   failed: boolean
 }
 
+/** For the admin: one officer's correction, and whether later decisions learn from it. */
+export type Correction = {
+  id: string
+  bank: BankId
+  officer: string
+  at: string
+  verdict_was: Verdict
+  signs: string[]
+  reason: string
+  learning: boolean
+}
+
 export type CostLine = { name: string; calls: number; cost_usd: number }
 export type Costs = {
   total_usd: number

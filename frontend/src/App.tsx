@@ -6,6 +6,7 @@ import { useMe } from '@/lib/queries'
 import { Activity } from '@/pages/admin/Activity'
 import { Banks } from '@/pages/admin/Banks'
 import { CostPage } from '@/pages/admin/CostPage'
+import { Learning } from '@/pages/admin/Learning'
 import { Overview } from '@/pages/admin/Overview'
 import { Freezes } from '@/pages/bank/Freezes'
 import { Notices } from '@/pages/bank/Notices'
@@ -39,6 +40,7 @@ function Pages() {
             <Route path="overview" element={<Overview />} />
             <Route path="banks" element={<Banks />} />
             <Route path="activity" element={<Activity />} />
+            <Route path="learning" element={<Learning />} />
             <Route path="costs" element={<CostPage />} />
           </>
         ) : (

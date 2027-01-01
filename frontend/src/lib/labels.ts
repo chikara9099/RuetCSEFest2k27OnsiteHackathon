@@ -76,6 +76,9 @@ export const VIEWER_NOTES: Record<CaseViewer, string> = {
 
 const isAccount = (subject: string) => /^(BC|DW|NB|OH|SK)-/.test(subject)
 
+/** The Brain names a sign like `first_payment`. */
+export const signName = (name: string) => name.replaceAll('_', ' ')
+
 /** The Brain learns only from decisions to hold or not to hold an account (backend/app/brain/corrections.py). */
 export const teachesLaterCases = ({ verdict, subject }: Pick<Decision, 'verdict' | 'subject'>) =>
   isAccount(subject) && (verdict === 'hold' || verdict === 'do_not_hold')
@@ -92,6 +95,7 @@ const LLM_JOBS: Record<string, string> = {
   read_message: 'Reading messages',
   read_file: 'Reading files',
   judge: 'Judging close calls',
+  write_lesson: 'Learning from corrections',
   pick_documents: 'Finding the right documents',
   answer_question: 'Answering questions',
   extract_rule: 'Reading new rules',

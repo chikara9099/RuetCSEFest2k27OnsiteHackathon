@@ -14,6 +14,7 @@ const PAGES = {
     ['banks', 'Banks'],
     ['cases', 'Cases'],
     ['activity', 'Activity'],
+    ['learning', 'Learning'],
     ['costs', 'LLM cost'],
     ['documents', 'Documents'],
   ],

@@ -12,6 +12,7 @@ Golden Hour reads a bank customer's message, follows the stolen money across ban
 | [4. When a bank does not answer](#4-when-a-bank-does-not-answer) | How do we avoid freezing twice? |
 | [5. When an AI model does not answer](#5-when-an-ai-model-does-not-answer) | What if the AI is slow or down? |
 | [6. Who sees what](#6-who-sees-what) | What may each bank see of a shared case? |
+| [7. Learning from officers](#7-learning-from-officers) | How does a correction change later decisions? |
 
 To try each part yourself, open [CHECKS.md](CHECKS.md). The full reasoning, with every option we turned down, is in [PLAN.md](../PLAN.md).
 
@@ -194,6 +195,31 @@ flowchart TD
 | Reasons for a decision | Its own | Its own | – | All |
 
 **The server enforces this, not the page.** One function, [`view_case`](../backend/app/portal/view_case.py), builds every answer. The bank's status is read on every request, so a suspension works on the next click.
+
+---
+
+## 7. Learning from officers
+
+```mermaid
+flowchart TD
+    Wrong["An officer marks a decision as wrong<br/>and says why"] --> Saved[("The correction,<br/>kept as it is")]
+    Saved --> Points["How much is each sign worth<br/>at this bank? Code works it out"]
+    Saved --> Lesson["<b>AI:</b> one short, general lesson"]
+    Points -->|"1 point at most"| Later["A later decision<br/>at the same bank"]
+    Lesson --> Judge["<b>AI:</b> second look<br/>reads the lessons for close calls only"]
+    Judge -->|"2 points at most"| Later
+    Admin["An admin can stop the learning<br/>from one correction"] -.-> Saved
+```
+
+Feedback can be wrong, by mistake or on purpose, so code sets limits:
+
+- **Small steps.** All corrections together move a score by 1 point at most. The second look, which reads the lessons, can move a close call by 2. A hold still needs two kinds of sign.
+- **One voice each.** An officer counts once for each kind of case, so fifty corrections weigh as much as one.
+- **Inside one bank.** One bank's officers can't change how another bank's customers are treated.
+- **Lessons stay general.** A lesson with a number or a sweeping claim, or with what looks like a name, is thrown away.
+- **Visible.** A decision that used a correction shows it, with the officer's reason.
+
+It learns from mistakes only, because officers can't yet mark a decision as right. It changes what our signs are worth, but it never finds a new sign.
 
 ---
 

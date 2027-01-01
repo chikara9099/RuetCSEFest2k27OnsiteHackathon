@@ -16,7 +16,7 @@ On 1 January the pages ran against the real backend with `app.portal.seed`: sign
 | Who | Need |
 |---|---|
 | A | `account` on each step: see `steps[].account` below |
-| A | On the server's `.env`: `VITE_MOCK=0`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` with at least 10 characters. Without the last two there is no admin, so nobody can approve a bank |
+| A | On the server's `.env`: `VITE_MOCK=0`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` with at least 8 characters. Without the last two there is no admin, so nobody can approve a bank |
 | All three | Agree on what our own admin may see of a case: see "Decision to confirm" at the end |
 
 ## How to switch to the real backend
@@ -83,6 +83,8 @@ On 1 January the pages ran against the real backend with `app.portal.seed`: sign
 | `POST /api/admin/banks/{id}/approve` | `204` | Also opens a suspended bank again. Write it to `audit_log` |
 | `POST /api/admin/banks/{id}/suspend` | `204` | Write it to `audit_log` |
 | `GET /api/admin/activity?run_id=` | `ActivityItem[]` | From `steps`, newest first, at most 200. Include every failed step. `result` is empty if `has_caller_words` |
+| `GET /api/admin/corrections` | `Correction[]` | Every correction by an officer, newest first. Not tied to a run |
+| `PUT /api/admin/corrections/{id}/learning` | `204` | Body: `learning`, true or false. The correction stays on record. Written to `audit_log` |
 | `GET /api/admin/costs?run_id=` | `Costs` | From `llm_calls` |
 
 ## Fields the server must work out

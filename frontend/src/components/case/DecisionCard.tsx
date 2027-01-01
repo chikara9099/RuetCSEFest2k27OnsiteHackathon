@@ -47,7 +47,7 @@ function CorrectionForm({ decision }: { decision: Decision }) {
         label="What is wrong with this decision?"
         hint={
           teachesLaterCases(decision)
-            ? 'The next similar decision at your bank moves by one point and shows your reason. This case and its freezes do not change.'
+            ? 'Later decisions at your bank with such signs can move by one point, and they show your reason. This case and its freezes do not change.'
             : 'We keep your reason with this decision. This case does not change, and later cases do not learn from it yet.'
         }
       >

@@ -4,7 +4,7 @@ A service that reads bank customers' messages, follows stolen money across Byte 
 
 | To | Open |
 |---|---|
-| See how it works, in six diagrams | [docs/README.md](docs/README.md) |
+| See how it works, in seven diagrams | [docs/README.md](docs/README.md) |
 | Check each part yourself, with the optional tasks | [docs/CHECKS.md](docs/CHECKS.md) |
 | Read every design choice, and what we turned down | [PLAN.md](PLAN.md) |
 | Read the task | [PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md) |

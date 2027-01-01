@@ -5,7 +5,7 @@
 import { BANK_IDS, BANK_NAMES } from '@/lib/format'
 import { CASES, CLOCK_START, DOCUMENTS, RUNS } from '@/lib/mock/records'
 import { type Correction, viewCase, viewCases, viewFreezes } from '@/lib/mock/view'
-import type { ActivityItem, BankId, BankRow, BankStatus, CostLine, Costs, Me, Notice, Overview } from '@/lib/types'
+import type { ActivityItem, BankId, BankRow, BankStatus, Correction as CorrectionRow, CostLine, Costs, Me, Notice, Overview } from '@/lib/types'
 
 /** Accounts made in the sign-up form have no password here: we never store what somebody typed. */
 type SampleUser = Omit<Me, 'bank_status'> & { password?: string }
@@ -15,6 +15,8 @@ type State = {
   banks: Record<BankId, BankStatus>
   notices: (Notice & { bank: BankId })[]
   corrections: Correction[]
+  /** Ids of corrections that an admin told us not to learn from. */
+  ignored: string[]
 }
 
 const STORE = 'golden-hour-sample'
@@ -55,6 +57,7 @@ const FIRST_STATE: State = {
     },
   ],
   corrections: [],
+  ignored: [],
 }
 
 function load(): State {
@@ -192,6 +195,28 @@ function costs(runId: string): Costs {
   }
 }
 
+/** From an earlier run. Case K-3 used it. */
+const OLD_CORRECTION: Omit<CorrectionRow, 'learning'> = {
+  id: 'correction-old',
+  bank: 'OHB',
+  officer: 'Old Harbour Bank officer',
+  at: '2026-12-31T15:10:00+06:00',
+  verdict_was: 'hold',
+  signs: ['unusual_sum', 'first_payment', 'story_fits'],
+  reason: 'A single large payment was a land sale, not theft.',
+}
+
+function corrections(state: State): CorrectionRow[] {
+  const decisions = CASES.flatMap((raw) => raw.decisions)
+  const given = state.corrections.flatMap((item) => {
+    const decision = decisions.find((candidate) => candidate.id === item.decision_id)
+    if (!decision) return []
+    const signs = decision.signals.map((sign) => sign.name)
+    return [{ id: decision.id, bank: decision.bank, officer: item.by, at: item.at, verdict_was: decision.verdict, signs, reason: item.reason }]
+  })
+  return [...given.reverse(), OLD_CORRECTION].map((item) => ({ ...item, learning: !state.ignored.includes(item.id) }))
+}
+
 function banks(state: State, runId: string): BankRow[] {
   const connected = RUNS.find((run) => run.id === runId)?.connected_banks ?? []
   return BANK_IDS.map((id) => {
@@ -208,9 +233,16 @@ function banks(state: State, runId: string): BankRow[] {
   })
 }
 
-function admin(parts: string[], me: Me, state: State, runId: string): Response {
+function admin(parts: string[], me: Me, state: State, runId: string, body: { learning?: boolean }): Response {
   if (me.role !== 'ADMIN') return refuse(403, 'Only an admin may see this.')
   const [page, bank, action] = parts
+  if (page === 'corrections' && action) {
+    state.ignored = state.ignored.filter((id) => id !== bank)
+    if (!body.learning) state.ignored.push(bank)
+    save(state)
+    return json(null, 204)
+  }
+  if (page === 'corrections') return json(corrections(state))
   if (page === 'banks' && action) {
     if (state.banks[bank as BankId] === 'NOT_SIGNED_UP') return refuse(409, 'This bank has not signed up yet.')
     state.banks[bank as BankId] = action === 'approve' ? 'APPROVED' : 'SUSPENDED'
@@ -275,7 +307,7 @@ function respond(path: string, init?: RequestInit): Response {
   if (!me) return refuse(401, 'Please sign in.')
   if (me.role !== 'ADMIN' && me.bank_status !== 'APPROVED') return refuse(403, 'Your bank has no access at the moment.')
 
-  if (page === 'admin') return admin([id, ...rest], me, state, runId)
+  if (page === 'admin') return admin([id, ...rest], me, state, runId, body as { learning?: boolean })
   if (page === 'runs') return json(RUNS.map((run) => ({ ...run, city_now: run.status === 'ENDED' ? run.ends_at : cityNow() })))
   if (page === 'cases' && !id) return json(viewCases(me, runId, cityNow()))
   if (page === 'cases') {

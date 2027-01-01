@@ -28,6 +28,7 @@ Everything is in `frontend/src/lib/mock/`. No page contains sample cases.
 | Sign-in accounts and their password | `server.ts` | `FIRST_STATE.users`, `PASSWORD` |
 | Which banks are approved, waiting or suspended | `server.ts` | `FIRST_STATE.banks` |
 | Notices | `server.ts` | `FIRST_STATE.notices` |
+| An officer's correction from an earlier run | `server.ts` | `OLD_CORRECTION` |
 | What each bank may see | `view.ts` | Rules, not data. `view_case.py` must do the same |
 
 ### The sample cases
