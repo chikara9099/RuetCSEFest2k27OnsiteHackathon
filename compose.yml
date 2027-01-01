@@ -6,6 +6,7 @@ x-backend: &backend
   env_file: .env
   environment:
     DATABASE_URL: postgresql+asyncpg://golden:${POSTGRES_PASSWORD}@db:5432/golden
+    COMMIT_SHA: ${COMMIT_SHA:-dev}
   extra_hosts: ["host.docker.internal:host-gateway"]
 
 services:
@@ -45,7 +46,7 @@ services:
     build: {context: ., dockerfile: infra/web.Dockerfile}
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-http://}
-    ports: ["80:80", "443:443"]
+    ports: ["${WEB_HTTP_BIND:-80:80}", "${WEB_HTTPS_BIND:-443:443}"]
     volumes: ["caddy-data:/data"]
     depends_on: [api]
     restart: unless-stopped

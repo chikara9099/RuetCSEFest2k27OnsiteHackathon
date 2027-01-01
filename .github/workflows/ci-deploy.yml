@@ -1,0 +1,73 @@
+name: CI and deploy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Check backend
+        run: |
+          python -m pip install uv==0.12.21
+          cd backend
+          uv sync --frozen
+          uv run --frozen ruff check .
+          uv run --frozen pyright
+          uv run --frozen pytest -q
+      - name: Check frontend
+        run: |
+          cd frontend
+          npm ci --no-audit --no-fund
+          npm run lint
+          npm run build
+      - name: Build deployment images
+        run: |
+          cp .env.example .env
+          docker compose --profile web build api web
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.VPS_PATH != ''
+    needs: check
+    runs-on: ubuntu-latest
+    concurrency:
+      group: production-vps
+      cancel-in-progress: false
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+      VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+      VPS_PATH: ${{ vars.VPS_PATH }}
+    steps:
+      - name: Deploy checked commit over SSH
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${VPS_HOST:?Set VPS_HOST secret}"
+          : "${VPS_USER:?Set VPS_USER secret}"
+          : "${VPS_SSH_KEY:?Set VPS_SSH_KEY secret}"
+          : "${VPS_KNOWN_HOSTS:?Set VPS_KNOWN_HOSTS secret}"
+          : "${VPS_PATH:?Set VPS_PATH variable}"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+          remote_command="$(printf 'cd %q && DEPLOY_SHA=%q ./infra/deploy.sh' "$VPS_PATH" "$GITHUB_SHA")"
+          ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -l "$VPS_USER" "$VPS_HOST" "$remote_command"
