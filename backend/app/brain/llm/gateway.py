@@ -25,9 +25,18 @@ class Gateway:
     store: CallStore
     patience: float = 6  # seconds before we also ask the second model: less than one city minute
     deadline: float = 20  # seconds until we give up
+    large_is_slower: float = 2  # the large models think longer, so they get more time
     rest: float = 30  # seconds before we ask the same question again after every model failed
     chain: dict[Role, tuple[Model, Model]] = field(default_factory=lambda: CHAIN)
     _failed_at: dict[str, float] = field(default_factory=dict)
+
+    @staticmethod
+    def _key(*parts: str) -> str:
+        return sha256("\0".join(parts).encode()).hexdigest()
+
+    async def saved[T: BaseModel](self, job: str, version: str, same_as: str, answer: type[T]) -> T | None:
+        found = await self.store.find(self._key(job, version, same_as))
+        return answer.model_validate(found) if found else None
 
     async def ask[T: BaseModel](
         self,
@@ -39,9 +48,11 @@ class Gateway:
         answer: type[T],
         case_id: UUID | None = None,
         images: tuple[bytes, ...] = (),
+        same_as: str | None = None,
     ) -> T:
+        """`same_as` names the question, when small changes in the text should not make it a new one."""
         pictures = [sha256(image).hexdigest() for image in images]
-        key = sha256("\0".join((job, version, system, user, *pictures)).encode()).hexdigest()
+        key = self._key(job, version, same_as) if same_as else self._key(job, version, system, user, *pictures)
         if saved := await self.store.find(key):
             return answer.model_validate(saved)
         if monotonic() - self._failed_at.get(key, -self.rest) < self.rest:
@@ -69,23 +80,26 @@ class Gateway:
                 await asyncio.shield(self.store.save(record))
 
         try:
-            return await self._first_good_answer([lambda m=m: attempt(m) for m in self.chain[role]], job)
+            return await self._first_good_answer([lambda m=m: attempt(m) for m in self.chain[role]], job, role)
         except LlmUnavailable:
             self._failed_at[key] = monotonic()
             raise
 
-    async def _first_good_answer(self, attempts: list, job: str):
+    async def _first_good_answer(self, attempts: list, job: str, role: Role):
         """Start the first attempt. Start the next one when it fails or is slow. Take the first good answer."""
         waiting = list(attempts)
         running: set[asyncio.Task] = set()
-        end = monotonic() + self.deadline
+        slower = self.large_is_slower if role == Role.LARGE else 1
+        end = monotonic() + self.deadline * slower
         try:
             while (waiting or running) and monotonic() < end:
                 if waiting:
                     running.add(asyncio.create_task(waiting.pop(0)()))
                 left = end - monotonic()
                 done, running = await asyncio.wait(
-                    running, timeout=min(self.patience, left) if waiting else left, return_when=asyncio.FIRST_COMPLETED
+                    running,
+                    timeout=min(self.patience * slower, left) if waiting else left,
+                    return_when=asyncio.FIRST_COMPLETED,
                 )
                 for task in done:
                     if task.exception() is None:

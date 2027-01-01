@@ -248,6 +248,18 @@ Three honest limits. The city never says who is innocent, so "ordinary" means ac
 
 The large model gets the list for and against, and must first argue why the account could be **innocent**. It returns a verdict, its reasons, and what would change its mind. It can move the score by 2 points at most. It can tip a close call, but it can't overrule the evidence.
 
+**Built and measured [tested].** The code is in `backend/app/brain/judge.py`, and `backend/tools/check_judge.py` repeats the check. We invented 12 close calls: honest people who look odd, crew accounts that look normal, and callers who lie about honest people.
+
+| What we saw | What we did |
+|---|---|
+| A liar with a fitting story got an honest phone seller frozen in 3 of 3 runs. The story had already given 2 points, and the model gave one more because "it matches the report" | Code now allows the story and the second look together 2 points at most |
+| After that, in 3 runs of 12 scenes: no honest person held. A sleeping account that still holds the money was missed in 2 of 3 runs | We accept this. We keep watching, and if the money moves the points rise without the model |
+| `gpt-6.1-terra` did about as well as `gpt-6.2-sol`, a third cheaper but slower: 6 seconds instead of 4 | We keep Sol, because a second look must fit in one city minute. It costs about $0.003 |
+
+More limits, all in code: it is asked only about close calls that hold stolen money, once per account and set of signs. It never ends a freeze that stands, it gets no names or account ids (only a memo could contain one), and money that we already know we must hold never waits for it. If it fails, the score stays.
+
+Twelve scenes that we wrote ourselves show that the idea works, not how often it is right.
+
 ### Releasing money needs more proof than freezing it
 
 CN-02 §3 asks for a light check to freeze, because waiting loses money, and a full check to release. This applies to old freezes and to our own.

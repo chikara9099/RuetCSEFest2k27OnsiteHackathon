@@ -5,9 +5,10 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from app.brain.assess import assess_with
+from app.brain.judge import Judgement, allowed_points
 from app.brain.llm import Gateway
 from app.brain.llm.models import Model
-from app.brain.llm.openai_caller import RawAnswer
+from app.brain.llm.openai_caller import BadAnswer, RawAnswer
 from app.brain.llm.store import MemoryStore
 from app.brain.read import Claims, Language, Loss, MessageKind
 from app.contracts.brain import (
@@ -22,6 +23,8 @@ from app.contracts.brain import (
     LiftFreeze,
     OtherCase,
     Reply,
+    Signal,
+    SignalGroup,
     Verdict,
 )
 from app.contracts.city import (
@@ -108,10 +111,18 @@ def said(kind: MessageKind, loss: Loss = Loss.NONE, **changes: Any) -> Claims:
 THEFT = said(MessageKind.THEFT_REPORT, Loss.TAKEN)
 
 
-async def run(claims: dict[str, Claims], city: City, **case: Any) -> Assessment:
+asked_judge: list[str] = []
+
+
+async def run(claims: dict[str, Claims], city: City, judge: Judgement | None = None, **case: Any) -> Assessment:
     """`claims` gives, for every text, what the model reads in it."""
 
     async def model(model: Model, system: str, user: str, answer: type, images: tuple) -> RawAnswer:
+        if answer is Judgement:
+            asked_judge.append(user)
+            if judge is None:
+                raise BadAnswer("no")
+            return RawAnswer(judge, 1, 0, 1)
         return RawAnswer(next(c for text, c in claims.items() if text in user), 1, 0, 1)
 
     view = CaseView.model_validate(
@@ -278,3 +289,57 @@ async def test_the_same_case_gives_the_same_answer() -> None:
     case = {"id": UUID(int=7), "messages": [message(ref="TX-1")]}
     city = City(COLLECTOR, {})
     assert await run({"first": THEFT}, city, **case) == await run({"first": THEFT}, city, **case)
+
+
+def says(points: int) -> Judgement:
+    return Judgement(
+        innocent_explanation="A sale.", theft_explanation="A mule.", points=points, reason="Because.",
+        would_change_my_mind="A receipt.",
+    )  # fmt: skip
+
+
+# One stranger sends three times a normal month, and the caller's story is unclear: 3 points, a close call.
+CLOSE = City([STOLEN], {})
+UNCLEAR: dict[str, Any] = {"messages": [message(account="BC-5", ref="TX-1")]}
+
+
+async def test_the_judge_can_tip_a_close_call_but_never_by_more_than_two_points() -> None:
+    for points, score, held in ((2, 5, True), (1, 4, False), (0, 3, False), (-2, 1, False), (50, 5, True)):
+        answer = await run({"first": THEFT}, CLOSE, says(points), **UNCLEAR)
+        assert bool(find(answer, HoldMoney)) == held
+        assert answer.decisions[-1].score == score
+        assert answer.decisions[-1].unsure_about
+    answer = await run({"first": THEFT}, CLOSE, None, **UNCLEAR)  # no model answers
+    assert not find(answer, HoldMoney)
+
+
+async def test_the_judge_is_not_asked_when_the_points_decide_and_sees_no_ids() -> None:
+    asked_judge.clear()
+    await run({"first": THEFT}, City(COLLECTOR, {}), says(-2), messages=[message(ref="TX-1")])
+    assert not asked_judge
+    await run({"first": THEFT}, CLOSE, says(0), **UNCLEAR)
+    assert len(asked_judge) == 1
+    assert "BC-" not in asked_judge[0] and "TX-" not in asked_judge[0]
+
+
+async def test_the_judge_never_ends_a_freeze_that_stands() -> None:
+    held = HeldMoney(
+        freeze_id="F", account_id="BC-9", bank=Bank.BCB, amount=20_000, kind=FreezeKind.TEMPORARY,
+        status=FreezeStatus.ACTIVE,
+    )  # fmt: skip
+    answer = await run({"first": THEFT}, CLOSE, says(-2), **UNCLEAR, freezes=[held])
+    assert find(answer, HoldMoney) and not find(answer, LiftFreeze)
+    assert answer.decisions[-1].verdict == Verdict.HOLD
+
+
+def test_the_judge_can_not_count_the_story_a_second_time() -> None:
+    def sign(name: str, group: SignalGroup, points: int) -> Signal:
+        return Signal(name=name, group=group, points=points, sentence="x")
+
+    size = sign("unusual_sum", SignalGroup.SIZE, 2)
+    fits = sign("story_fits", SignalGroup.STORY, 2)
+    against = sign("story_contradicted", SignalGroup.STORY, -2)
+    assert allowed_points(says(2), [size], already_held=False) == 2
+    assert allowed_points(says(2), [size, fits], already_held=False) == 0
+    assert allowed_points(says(-2), [size, fits], already_held=False) == -2
+    assert allowed_points(says(2), [size, against], already_held=False) == 2

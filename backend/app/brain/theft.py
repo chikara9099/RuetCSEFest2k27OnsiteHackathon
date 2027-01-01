@@ -6,13 +6,14 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import timedelta
 
+from app.brain.judge import Judgement, allowed_points, second_look
 from app.brain.llm import Gateway
 from app.brain.proof import FileCheck, Proof, check_file
 from app.brain.read import Loss, MessageKind
 from app.brain.read_file import TRANSFER, read_file
 from app.brain.reported import CLOSE_ENOUGH, Claim, Reported, pick_reported
 from app.brain.reports import Report, is_answered, with_the_story
-from app.brain.signals import Level, Story, level
+from app.brain.signals import Facts, Level, Story, level, total
 from app.brain.story import StoryCheck, check_story
 from app.brain.suspects import collect_facts, decide
 from app.brain.trace import Frozen, Trail, trace
@@ -31,6 +32,8 @@ from app.contracts.brain import (
     MoneyNode,
     MoneyState,
     OtherCase,
+    Signal,
+    SignalGroup,
     Verdict,
     WatchAccount,
 )
@@ -97,7 +100,7 @@ async def assess_theft(case: CaseView, reports: Sequence[Report], city: CityRead
         return _without_a_payment(case, reports, report, story, goals)
 
     links = linked_cases(case, found)
-    trail, judged = await judge_trail(case, found, story.story, links, city)
+    trail, judged = await judge_trail(case, report, found, story, links, city, llm)
     links = {other: account for other, account in links.items() if account in {j.node.account_id for j in judged}}
     decisions = [_about_the_report(report, story, judged), *(j.decision for j in judged)]
     goals += money_goals(case, judged, trail)
@@ -192,16 +195,22 @@ def linked_cases(case: CaseView, found: Found) -> dict:
 
 
 async def judge_trail(
-    case: CaseView, found: Found, story: Story, links: Mapping, city: CityReader
+    case: CaseView,
+    report: Report,
+    found: Found,
+    story: StoryCheck,
+    links: Mapping,
+    city: CityReader,
+    llm: Gateway,
 ) -> tuple[Trail, list[Judged]]:
     frozen = [Frozen(f.account_id, f.amount, f.since) for f in case.freezes if f.status in STANDING]
     others = [o for o in case.other_cases if o.id in links]
     honest: set[str] = set()
-    trail, judged = Trail(MoneyMap()), []
+    trail, judged, facts = Trail(MoneyMap()), [], []
     for _ in range(LOOKS):
         trail = await trace(found.payments, city, honest=honest, frozen=frozen)
         victims = {n.account_id: sum(n.account_id in o.accounts_on_path for o in others) for n in trail.money_map.nodes}
-        facts = await collect_facts(trail, city, story, victims)
+        facts = await collect_facts(trail, city, story.story, victims)
         nodes = {n.account_id: n for n in trail.money_map.nodes}
         judged = []
         for fact in facts:
@@ -211,7 +220,46 @@ async def judge_trail(
         if shops <= honest:
             break
         honest |= shops
-    return trail, judged
+
+    # Money that we already know we must hold can't wait for a second look at other accounts.
+    standing = {f.account_id for f in case.freezes if f.status in STANDING}
+    hurry = any(_wants_hold(j) and j.node.account_id not in standing for j in judged)
+    told = f"{report.claims.summary} {story.reason}"
+
+    async def look_again(one: Judged, fact: Facts) -> Judged:
+        held = one.node.account_id in standing
+        if one.level == Level.CLOSE_CALL and one.node.stolen_amount > 0:
+            looked = await second_look(llm, case.id, fact, one.decision.signals, told, wait=not hurry)
+            if looked:
+                one = _with_second_look(one, looked, allowed_points(looked, one.decision.signals, already_held=held))
+        if held and one.level != Level.NO and one.decision.verdict != Verdict.HOLD:
+            one = replace(one, decision=one.decision.model_copy(update={"verdict": Verdict.HOLD}))
+        return one
+
+    return trail, list(await asyncio.gather(*map(look_again, judged, facts)))
+
+
+def _with_second_look(one: Judged, looked: Judgement, points: int) -> Judged:
+    signals = list(one.decision.signals)
+    if points:
+        # Its sign joins the "story" group, which never counts as one of the two kinds of sign that a hold needs.
+        group = SignalGroup.STORY if points > 0 else SignalGroup.HONEST
+        sentence = f"Second look by the large AI: {looked.reason}"
+        signals.append(Signal(name="second_look", group=group, points=points, sentence=sentence))
+    result = level(signals)
+    changes = {
+        "signals": signals,
+        "score": total(signals),
+        "verdict": Verdict.HOLD if result == Level.HOLD else Verdict.DO_NOT_HOLD,
+        "reason": f"It was a close call. {looked.reason}",
+        "confidence": "medium" if points else "low",
+        "unsure_about": [
+            *one.decision.unsure_about,
+            f"It could also be: {looked.innocent_explanation if points > 0 else looked.theft_explanation}",
+            f"This would change our mind: {looked.would_change_my_mind}",
+        ],
+    }
+    return replace(one, decision=one.decision.model_copy(update=changes), level=result)
 
 
 def _is_honest(judged: Judged) -> bool:

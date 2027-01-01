@@ -4,8 +4,9 @@ uv run python -m tools.check_scoring http://127.0.0.1:12027,R-1,fits,60000
 
 It scores (1) every account on the trail, seeing only what was visible 2 city minutes after the report, and
 (2) ordinary accounts the victim dealt with, as if somebody had wrongly reported a payment to them.
-STORY and AMOUNT stand in for what the LLM reads in the message. With STORY = read, the real LLM reads it
-and the story check decides, as in the real system. That costs about 13 cents per 1,000 messages.
+STORY = unclear shows what the judge does with close calls. STORY and AMOUNT stand in for what the LLM reads in
+the message. With STORY = read, the real LLM reads it and the story check decides, as in the real system. That costs
+about 13 cents per 1,000 messages.
 """
 
 import argparse
@@ -16,6 +17,7 @@ from uuid import uuid4
 
 import httpx
 
+from app.brain.judge import second_look
 from app.brain.llm import Gateway
 from app.brain.llm.openai_caller import openai_caller
 from app.brain.llm.store import MemoryStore
@@ -23,7 +25,7 @@ from app.brain.proof import check_file
 from app.brain.read import read_message
 from app.brain.read_file import read_file
 from app.brain.reported import Claim, pick_reported
-from app.brain.signals import Arrival, Facts, Story, find_signals, level, total
+from app.brain.signals import Arrival, Facts, Level, Story, find_signals, level, total
 from app.brain.story import check_story
 from app.brain.suspects import collect_facts, decide
 from app.brain.trace import trace
@@ -89,6 +91,11 @@ async def check(run: str) -> tuple[list[str], list[tuple[str, str]]]:
             signs = describe(decision.signals)
             head = f"{account.account_id} {account.type:9}{decision.score:>4} {level(decision.signals):10}"
             rows.append(f"{head} {decision.confidence:6} {signs}")
+            if level(decision.signals) == Level.CLOSE_CALL:  # only happens if the story did not help
+                llm = Gateway(openai_caller(get_settings().openai_api_key.get_secret_value()), MemoryStore())
+                looked = await second_look(llm, uuid4(), facts, decision.signals, message["text"], wait=True)
+                if looked:
+                    rows.append(f"    second look {looked.points:+d}: {looked.reason}")
 
         ordinary = []
         others = sorted({line.other for line in history if line.other} - on_trail)[:25]
@@ -111,7 +118,13 @@ async def check(run: str) -> tuple[list[str], list[tuple[str, str]]]:
                 story=Story.FITS,
             )
             signals = find_signals(facts)
-            ordinary.append((level(signals).value, f"{name} {facts.account.type} {total(signals)} {describe(signals)}"))
+            text = f"{name} {facts.account.type} {total(signals)} {describe(signals)}"
+            if level(signals) == Level.CLOSE_CALL:
+                llm = Gateway(openai_caller(get_settings().openai_api_key.get_secret_value()), MemoryStore())
+                told = "The caller says that this money was stolen from them."
+                if looked := await second_look(llm, uuid4(), facts, signals, told, wait=True):
+                    text += f"\n      second look {looked.points:+d}: {looked.reason}"
+            ordinary.append((level(signals).value, text))
     return rows, ordinary
 
 
