@@ -1,0 +1,80 @@
+import asyncio
+from dataclasses import dataclass, field
+from hashlib import sha256
+from time import monotonic
+from uuid import UUID
+
+import structlog
+from pydantic import BaseModel
+
+from app.brain.llm.models import CHAIN, Model, Role
+from app.brain.llm.openai_caller import Caller
+from app.brain.llm.store import CallStore
+from app.db.tables import LlmCall
+
+log = structlog.get_logger()
+
+
+class LlmUnavailable(Exception):
+    """No model gave a usable answer. The caller must carry on without AI."""
+
+
+@dataclass
+class Gateway:
+    call: Caller
+    store: CallStore
+    patience: float = 6  # seconds before we also ask the second model: less than one city minute
+    deadline: float = 20  # seconds until we give up
+    chain: dict[Role, tuple[Model, Model]] = field(default_factory=lambda: CHAIN)
+
+    async def ask[T: BaseModel](
+        self, role: Role, job: str, version: str, system: str, user: str, answer: type[T], case_id: UUID | None = None
+    ) -> T:
+        key = sha256("\0".join((job, version, system, user)).encode()).hexdigest()
+        if saved := await self.store.find(key):
+            return answer.model_validate(saved)
+
+        async def attempt(model: Model) -> T:
+            started = monotonic()
+            record = LlmCall(case_id=case_id, job=job, model=model.name, prompt_version=version, input_hash=key)
+            try:
+                raw = await self.call(model, system, user, answer)
+                record.input_tokens, record.cached_tokens = raw.input_tokens, raw.cached_tokens
+                record.output_tokens = raw.output_tokens
+                record.cost_usd = model.cost(raw.input_tokens, raw.cached_tokens, raw.output_tokens)
+                record.output = raw.value.model_dump(mode="json")
+                return answer.model_validate(record.output)
+            except asyncio.CancelledError:
+                record.error = "stopped: the other model was faster, or time was up"
+                raise
+            except Exception as problem:
+                record.error = type(problem).__name__  # never the text: it could quote the caller
+                log.warning("llm call failed", job=job, model=model.name, error=record.error)
+                raise
+            finally:
+                record.milliseconds = round((monotonic() - started) * 1000)
+                await asyncio.shield(self.store.save(record))
+
+        return await self._first_good_answer([lambda m=m: attempt(m) for m in self.chain[role]], job)
+
+    async def _first_good_answer(self, attempts: list, job: str):
+        """Start the first attempt. Start the next one when it fails or is slow. Take the first good answer."""
+        waiting = list(attempts)
+        running: set[asyncio.Task] = set()
+        end = monotonic() + self.deadline
+        try:
+            while (waiting or running) and monotonic() < end:
+                if waiting:
+                    running.add(asyncio.create_task(waiting.pop(0)()))
+                left = end - monotonic()
+                done, running = await asyncio.wait(
+                    running, timeout=min(self.patience, left) if waiting else left, return_when=asyncio.FIRST_COMPLETED
+                )
+                for task in done:
+                    if task.exception() is None:
+                        return task.result()
+            raise LlmUnavailable(job)
+        finally:
+            for task in running:
+                task.cancel()
+            await asyncio.gather(*running, return_exceptions=True)

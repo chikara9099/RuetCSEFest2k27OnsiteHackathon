@@ -4,7 +4,8 @@ uv run python -m tools.check_scoring http://127.0.0.1:12027,R-1,fits,60000
 
 It scores (1) every account on the trail, seeing only what was visible 2 city minutes after the report, and
 (2) ordinary accounts the victim dealt with, as if somebody had wrongly reported a payment to them.
-STORY and AMOUNT stand in for what the LLM will read in the message.
+STORY and AMOUNT stand in for what the LLM reads in the message. With STORY = read, the real LLM reads it
+and the story check decides, as in the real system. That costs about 13 cents per 1,000 messages.
 """
 
 import argparse
@@ -15,8 +16,13 @@ from uuid import uuid4
 
 import httpx
 
+from app.brain.llm import Gateway
+from app.brain.llm.openai_caller import openai_caller
+from app.brain.llm.store import MemoryStore
+from app.brain.read import read_message
 from app.brain.reported import Claim, pick_reported
 from app.brain.signals import Arrival, Facts, Story, find_signals, level, total
+from app.brain.story import check_story
 from app.brain.suspects import collect_facts, decide
 from app.brain.trace import trace
 from app.config import get_settings
@@ -41,6 +47,7 @@ def describe(signals: list[Signal]) -> str:
 async def check(run: str) -> tuple[list[str], list[tuple[str, str]]]:
     url, run_id, story, *claimed = run.split(",")
     claim = Claim(*(int(c) or None for c in claimed))
+    rows = []
     headers = {"Authorization": f"Bearer {get_settings().city_key.get_secret_value()}"}
     async with httpx.AsyncClient(base_url=f"{url}/v1/runs/{run_id}/", headers=headers, timeout=15) as client:
         city = AsOf(client)
@@ -49,10 +56,21 @@ async def check(run: str) -> tuple[list[str], list[tuple[str, str]]]:
         at = datetime.fromisoformat(message["at"])
         city.now = at + timedelta(minutes=2)
         history = [line for a in message["customer"]["accounts"] for line in await city.transfers(a)]
+        reading = None
+        if story == "read":
+            llm = Gateway(openai_caller(get_settings().openai_api_key.get_secret_value()), MemoryStore())
+            reading = await read_message(message["text"], llm)
+            claim = Claim(reading.claims.amount_lost, reading.claims.payment_count)
         picked = pick_reported(history, at, message["transfer_ref"], claim)
         reported = [t for ref in picked.refs if (t := await city.transfer(ref))]
+        if reading:
+            said = reading.claims
+            checked = check_story(said, picked, reported, history, message["customer"]["accounts"])
+            story = checked.story
+            rows.append(f"read: {said.kind}, {said.loss}, {said.amount_lost} Tk, {said.payment_count} payment(s)")
+            rows.append(f"picked {len(reported)} payment(s), {sum(t.amount for t in reported):,} Tk")
+            rows.append(f"story {story}: {checked.reason} {[*reading.unsure_about, *checked.unsure_about]}")
         trail = await trace(reported, city)
-        rows = []
         on_trail = {n.account_id for n in trail.money_map.nodes} | {*message["customer"]["accounts"], CASH}
         for facts in await collect_facts(trail, city, Story(story)):
             decision = decide(uuid4(), facts)

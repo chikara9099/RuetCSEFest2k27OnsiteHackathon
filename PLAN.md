@@ -337,7 +337,7 @@ We use the **OpenAI API only**, through the official `openai` package. Prices ar
 
 | Role | First choice | Backup |
 |---|---|---|
-| Small | `gpt-6-luna` ($0.10 in, $0.50 out), effort `low` | `gpt-6.1-terra` ($1 in, $5 out), effort `low` |
+| Small | `gpt-6-luna` ($0.10 in, $0.50 out), effort `none` | `gpt-6.1-terra` ($1 in, $5 out), effort `low` |
 | Large | `gpt-6.2-sol` ($2 in, $10 out), effort `medium` | `gpt-6.3-astra` ($8 in, $40 out), effort `medium` |
 
 These are candidates, not a verdict. When the key arrives, B runs 20 of our own messages and 2 scans through them and keeps the cheapest model that reads Banglish correctly. We start the large role with Sol, because it costs a quarter of Astra, and switch only if Astra judges our close calls clearly better.
@@ -346,6 +346,7 @@ How we call it:
 
 - `client.responses.parse(model=..., input=..., text_format=OurModel)` returns our Pydantic model in `response.output_parsed`.
 - Before using an answer, check for a refusal and for status `incomplete`. Both count as a failure and go to the backup.
+- We measured the small models on 44 messages of our own (`tools/check_reading.py`). `gpt-6-luna` without reasoning read as well as `gpt-6.1-terra`, in 1 to 2 seconds instead of 2 to 3, at a tenth of the price. So it goes first.
 - Set `reasoning.effort` every time. If we leave it out, it is `medium`, which is slower than simple reading needs.
 - Don't send `temperature`. We could not confirm that these models accept it.
 - Send `store=False`, so OpenAI doesn't keep our requests as stored responses.
@@ -548,7 +549,7 @@ Notices live in their own table, and the rule book has no access to it. So a not
 |---|---|---|
 | 10:45 | LLM gateway: typed answers, backup, timeout, cost record. Model try-out. **No key yet?** Build it against a fake client, go on to the tracer, and do the try-out when the key arrives | One call returns typed JSON with its cost saved, and blocking the main model switches to the backup |
 | 11:10 | Money tracer, built on finished runs | It prints the right path for tests 1, 4 and 5, and the random tests pass |
-| 11:45 | `read_message` and `read_file` | 90% right on 40 messages we wrote and labelled ourselves |
+| 11:45 | `read_message` and `read_file` | 90% right on 44 messages we wrote and labelled ourselves |
 | 12:05 | Signs, score, decision, goals | test-1 decisions are right, each with reasons, and the check in section 5 gives the same numbers |
 | 12:35 | Explanations with the leak check | The caller's message matches their language and contains no outside facts |
 | 2:30 PM | Release and complaint check, then the `judge` for close calls | One honest and one false release request in tests 3 and 6 come out right |

@@ -1,0 +1,113 @@
+import asyncio
+from datetime import datetime, timedelta
+
+from app.brain.llm import Gateway
+from app.brain.llm.models import LUNA, TERRA, Model
+from app.brain.llm.openai_caller import BadAnswer, RawAnswer
+from app.brain.llm.store import MemoryStore
+from app.brain.read import Claims, Language, Loss, MessageKind, read_message
+from app.brain.reported import Reported
+from app.brain.signals import Story
+from app.brain.story import check_story
+from app.contracts.city import AccountTransfer, Transfer
+
+TEXT = "amar 20 hajar taka churi hoise"
+NOW = datetime.fromisoformat("2027-01-01T23:00:00+06:00")
+
+
+def claims(**changes: object) -> Claims:
+    values: dict[str, object] = dict(
+        kind=MessageKind.THEFT_REPORT,
+        loss=Loss.TAKEN,
+        amount_lost=20_000,
+        payment_count=None,
+        about_someone_else=False,
+        accounts=[],
+        transfers=[],
+        gives_orders=False,
+        language=Language.BANGLISH,
+        summary="Money was taken.",
+    )
+    return Claims.model_validate(values | changes)
+
+
+class FakeModels:
+    """Each model waits, then answers or fails."""
+
+    def __init__(self, plan: dict[str, tuple[float, Claims | None]]) -> None:
+        self.plan = plan
+        self.asked: list[str] = []
+
+    async def __call__(self, model: Model, system: str, user: str, answer: type) -> RawAnswer:
+        self.asked.append(model.name)
+        seconds, value = self.plan[model.name]
+        await asyncio.sleep(seconds)
+        if value is None:
+            raise BadAnswer("no")
+        return RawAnswer(value, 1_000, 0, 100)
+
+
+def gateway(luna: tuple[float, Claims | None], terra: tuple[float, Claims | None]) -> tuple[Gateway, FakeModels]:
+    models = FakeModels({LUNA.name: luna, TERRA.name: terra})
+    return Gateway(models, MemoryStore(), patience=0.05, deadline=0.3), models
+
+
+async def test_the_cheap_model_answers_alone_and_its_cost_is_recorded() -> None:
+    llm, models = gateway((0, claims()), (0, claims()))
+    reading = await read_message(TEXT, llm)
+    assert reading.by_ai and not reading.unsure_about
+    assert models.asked == [LUNA.name]
+    assert isinstance(llm.store, MemoryStore)
+    assert abs(llm.store.calls[0].cost_usd - 0.00015) < 1e-9
+
+
+async def test_the_same_question_is_paid_for_once() -> None:
+    llm, models = gateway((0, claims()), (0, claims()))
+    await read_message(TEXT, llm)
+    await read_message(TEXT, llm)
+    assert len(models.asked) == 1
+
+
+async def test_a_failure_or_a_slow_answer_brings_in_the_second_model() -> None:
+    for luna in ((0, None), (5, claims())):
+        llm, models = gateway(luna, (0, claims()))
+        assert (await read_message(TEXT, llm)).by_ai
+        assert models.asked == [LUNA.name, TERRA.name]
+
+
+async def test_without_any_model_simple_rules_still_start_the_case() -> None:
+    llm, _ = gateway((0, None), (5, claims()))
+    reading = await read_message(TEXT, llm)
+    assert not reading.by_ai and reading.unsure_about
+    assert (reading.claims.kind, reading.claims.amount_lost) == (MessageKind.THEFT_REPORT, 20_000)
+
+
+async def test_an_invented_id_is_dropped_and_a_strange_amount_is_reported() -> None:
+    invented = claims(accounts=["NB-9999"], amount_lost=2_000)
+    llm, _ = gateway((0, invented), (0, invented))
+    reading = await read_message(TEXT, llm)
+    assert reading.claims.accounts == []
+    assert len(reading.unsure_about) == 2
+
+
+PAYMENT = Transfer(ref="T1", at=NOW, amount=20_000, from_account="ME", to_account="X")
+PICKED = Reported(refs=("T1",), also_possible=(), unexplained=0)
+
+
+def before(amount: int) -> list[AccountTransfer]:
+    return [AccountTransfer(ref="OLD", at=NOW - timedelta(days=30), dir="OUT", amount=amount, other="X")]
+
+
+def test_story() -> None:
+    def story(said: Claims, history: list[AccountTransfer], own: str = "ME") -> Story:
+        return check_story(said, PICKED, [PAYMENT], history, {own}).story
+
+    assert story(claims(), []) == Story.FITS
+    assert story(claims(), before(15_000)) == Story.CONTRADICTED
+    assert story(claims(), before(1)) == Story.FITS
+    assert "much smaller" in check_story(claims(), PICKED, [PAYMENT], before(1), {"ME"}).reason
+    assert "never paid" in check_story(claims(), PICKED, [PAYMENT], [], {"ME"}).reason
+    assert story(claims(loss=Loss.TRICKED), before(15_000)) == Story.UNCLEAR
+    assert story(claims(loss=Loss.QUARREL), []) == Story.CONTRADICTED
+    assert story(claims(), [], own="SOMEBODY_ELSE") == Story.UNCLEAR
+    assert check_story(claims(), PICKED, [], [], {"ME"}).story == Story.UNCLEAR
