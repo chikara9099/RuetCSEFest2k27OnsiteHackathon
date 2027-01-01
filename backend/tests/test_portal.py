@@ -328,3 +328,17 @@ async def test_a_bank_reads_its_own_documents_and_the_citys(admin: httpx.AsyncCl
     for path in ("BC-1", "FC-1", "BC-1/pdf", "CN-1/pdf"):
         assert (await neon.get(f"/api/documents/{path}")).status_code == 404
     assert len((await admin.get("/api/documents")).json()) == 4
+
+
+async def test_the_admin_may_have_a_plain_name_but_an_officer_needs_an_email(
+    admin: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ADMIN_EMAIL", "admin")
+    monkeypatch.setenv("ADMIN_PASSWORD", "8-letter")
+    get_settings.cache_clear()
+    await set_up()
+    async with browser() as client:
+        answer = await client.post("/api/auth/sign-in", json={"email": " Admin ", "password": "8-letter"})
+        assert answer.json()["role"] == "ADMIN"
+        form = {"bank": "BCB", "name": "Officer", "email": "officer", "password": PASSWORD}
+        assert (await client.post("/api/auth/sign-up", json=form)).status_code == 422

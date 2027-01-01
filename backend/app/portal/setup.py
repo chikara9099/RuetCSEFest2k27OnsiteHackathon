@@ -29,8 +29,8 @@ async def set_up() -> None:
         for bank, name in BANK_NAMES.items():
             if await session.get(BankAccess, bank.value) is None:
                 session.add(BankAccess(id=bank.value, name=name))
-        if not email or len(password) < 10:
-            print("No admin was made: set ADMIN_EMAIL, and ADMIN_PASSWORD with at least 10 characters, in .env.")
+        if not email or len(password) < 8:
+            print("No admin was made: set ADMIN_EMAIL, and ADMIN_PASSWORD with at least 8 characters, in .env.")
             return
         user = await session.scalar(select(User).where(User.email == email))
         if user is None:

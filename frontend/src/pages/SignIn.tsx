@@ -33,10 +33,11 @@ function LoginFields({ email, password, onEmail, onPassword, isNew }: {
 }) {
   return (
     <>
-      <Field label="Work email">
+      <Field label={isNew ? 'Work email' : 'Email or username'}>
         <input
-          type="email"
-          autoComplete="email"
+          type={isNew ? 'email' : 'text'}
+          autoComplete={isNew ? 'email' : 'username'}
+          autoCapitalize="none"
           required
           className={inputStyle}
           value={email}

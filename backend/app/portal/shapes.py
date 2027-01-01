@@ -24,11 +24,12 @@ Email = Annotated[
 
 
 class SignIn(BaseModel):
-    email: Email
+    email: Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=200)]  # or "admin"
     password: Annotated[str, StringConstraints(max_length=200)]
 
 
 class SignUp(SignIn):
+    email: Email
     bank: Bank
     name: Annotated[str, words(1, 100)]
     password: Annotated[str, StringConstraints(min_length=10, max_length=200)]
