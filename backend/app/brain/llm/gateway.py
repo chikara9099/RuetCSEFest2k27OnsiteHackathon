@@ -25,7 +25,9 @@ class Gateway:
     store: CallStore
     patience: float = 6  # seconds before we also ask the second model: less than one city minute
     deadline: float = 20  # seconds until we give up
+    rest: float = 30  # seconds before we ask the same question again after every model failed
     chain: dict[Role, tuple[Model, Model]] = field(default_factory=lambda: CHAIN)
+    _failed_at: dict[str, float] = field(default_factory=dict)
 
     async def ask[T: BaseModel](
         self,
@@ -42,6 +44,8 @@ class Gateway:
         key = sha256("\0".join((job, version, system, user, *pictures)).encode()).hexdigest()
         if saved := await self.store.find(key):
             return answer.model_validate(saved)
+        if monotonic() - self._failed_at.get(key, -self.rest) < self.rest:
+            raise LlmUnavailable(job)
 
         async def attempt(model: Model) -> T:
             started = monotonic()
@@ -64,7 +68,11 @@ class Gateway:
                 record.milliseconds = round((monotonic() - started) * 1000)
                 await asyncio.shield(self.store.save(record))
 
-        return await self._first_good_answer([lambda m=m: attempt(m) for m in self.chain[role]], job)
+        try:
+            return await self._first_good_answer([lambda m=m: attempt(m) for m in self.chain[role]], job)
+        except LlmUnavailable:
+            self._failed_at[key] = monotonic()
+            raise
 
     async def _first_good_answer(self, attempts: list, job: str):
         """Start the first attempt. Start the next one when it fails or is slow. Take the first good answer."""

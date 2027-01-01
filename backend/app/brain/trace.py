@@ -9,7 +9,7 @@ who pass money on within minutes. It never creates or loses a Taka, and the test
 
 import asyncio
 from collections import defaultdict
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from itertools import groupby
@@ -26,6 +26,13 @@ class Trail:
     money_map: MoneyMap
     returned: int = 0  # Taka that came back to a victim
     complete: bool = True  # False if we stopped at MOST_ACCOUNTS
+
+
+@dataclass(frozen=True)
+class Frozen:
+    account_id: str
+    amount: int
+    since: datetime | None = None
 
 
 @dataclass
@@ -63,16 +70,21 @@ def follow(
     onward: Iterable[Transfer],
     *,
     honest: Collection[str] = (),
-    held: Mapping[str, int] | None = None,
+    frozen: Sequence[Frozen] = (),
 ) -> Trail:
     """Replay the payments in time order, and carry the stolen amount along.
 
     reported: the payments the victims lost
     onward:   later payments out of accounts on the path
     honest:   accounts judged honest, such as a shop. The trail ends there
-    held:     Taka that our freezes hold in each account
+    frozen:   what our freezes hold. Later payments out of the account are made with other money
     """
-    held = held or {}
+
+    def protected(account: str, at: datetime | None = None) -> int:
+        """Taka that no payment can take away: at a moment, or now."""
+        mine = [f for f in frozen if f.account_id == account]
+        return sum(f.amount for f in mine if at is None or f.since is None or f.since <= at)
+
     stolen_refs = {t.ref for t in reported}
     victims = {t.from_account for t in reported}
     ends_here = victims | set(honest) | {CASH}
@@ -90,7 +102,7 @@ def follow(
         elif source in ends_here:
             continue
         else:
-            carried = min(payment.amount, book.stolen[source])
+            carried = min(payment.amount, max(0, book.stolen[source] - protected(source, payment.at)))
             if carried == 0:
                 continue
             book.stolen[source] -= carried
@@ -117,7 +129,7 @@ def follow(
             return MoneyState.SPENT
         if amount == 0:
             return MoneyState.MOVED_ON
-        return MoneyState.HELD if held.get(account, 0) >= amount else MoneyState.FREE
+        return MoneyState.HELD if protected(account) >= amount else MoneyState.FREE
 
     nodes = [
         MoneyNode(account_id=account, bank=bank, state=MoneyState.VICTIM, stolen_amount=book.lost[account])
@@ -171,7 +183,7 @@ async def trace(
     city: CityReader,
     *,
     honest: Collection[str] = (),
-    held: Mapping[str, int] | None = None,
+    frozen: Sequence[Frozen] = (),
 ) -> Trail:
     """Follow the money, fetch records for the new accounts it reached, and repeat until there are none."""
     if not reported:
@@ -180,7 +192,7 @@ async def trace(
     skip = {CASH, *honest, *(t.from_account for t in reported)}
     onward: dict[str, list[Transfer]] = {}
     while True:
-        trail = follow(reported, [t for ts in onward.values() for t in ts], honest=honest, held=held)
+        trail = follow(reported, [t for ts in onward.values() for t in ts], honest=honest, frozen=frozen)
         nodes = [n for n in trail.money_map.nodes if n.account_id not in onward and n.account_id not in skip]
         # The biggest sums first, so that a flood of tiny payments can't push a large one out of sight.
         new = [n.account_id for n in sorted(nodes, key=lambda n: -n.stolen_amount)][: MOST_ACCOUNTS - len(onward)]

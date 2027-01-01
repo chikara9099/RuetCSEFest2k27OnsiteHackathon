@@ -39,6 +39,8 @@ async def collect_facts(
         if isinstance(account, Account):
             phones[account.phone].append(account.account_id)
 
+    universities = {a.account_id for a in accounts if a.type.upper() in ("UNIVERSITY", "COLLEGE")}
+
     def facts(name: str, account: Account | LimitedAccount, history: Sequence) -> Facts:
         into = [e for e in edges if e.to_account == name]
         first = min(e.at for e in into)
@@ -57,6 +59,7 @@ async def collect_facts(
             one_of_many_pieces=any(_pieces(e.from_account, edges) >= MANY_PIECES for e in onward),
             linked_victims=(linked_victims or {}).get(name, 0),
             shares_phone_with=[other for other in same_phone if other != name],
+            pays_university=any(e.from_account == name and e.to_account in universities for e in edges),
         )
 
     return [facts(*row) for row in zip(names, accounts, histories, strict=True)]

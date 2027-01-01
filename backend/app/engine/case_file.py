@@ -32,6 +32,7 @@ from app.db.tables import (
     File,
     FreezeRow,
     Message,
+    MoneyEdgeRow,
     MoneyNodeRow,
     Run,
 )
@@ -155,12 +156,19 @@ async def view_for_brain(session: AsyncSession, file: CaseFile) -> CaseView:
                 amount=f.amount,
                 kind=FreezeKind(f.kind),
                 status=FreezeStatus(f.status),
+                since=_held_since(file, f.city_freeze_id),
             )
             for f in file.freezes
         ],
         other_cases=await _other_cases(session, file.case),
         corrections=await _corrections(session),
     )
+
+
+def _held_since(file: CaseFile, freeze_id: str) -> datetime | None:
+    """When the bank first accepted it. A renewal keeps the id, so the earliest answer counts."""
+    mine = [a for a in file.actions if a.type == "REQUEST_FREEZE" and (a.result or {}).get("freeze_id") == freeze_id]
+    return min((a.ready_at for a in mine if a.ready_at), default=None)
 
 
 def _attachments(file: CaseFile, message_id: str | None, info: Info | None) -> list[Attachment]:
@@ -214,12 +222,22 @@ async def _other_cases(session: AsyncSession, case: Case) -> list[OtherCase]:
     }
     messages = list(await session.scalars(select(Message).where(Message.case_id.in_(others))))
     nodes = list(await session.scalars(select(MoneyNodeRow).where(MoneyNodeRow.case_id.in_(others))))
+    edges = list(await session.scalars(select(MoneyEdgeRow).where(MoneyEdgeRow.case_id.in_(others))))
+    victims = {(n.case_id, n.account_id) for n in nodes if n.state == MoneyState.VICTIM}
+
+    def reported(case_id: UUID) -> list[str]:
+        """What the caller quoted, and what the Brain found when they quoted nothing or too little."""
+        quoted = [m.transfer_ref for m in messages if m.case_id == case_id and m.transfer_ref]
+        found = [e.ref for e in edges if e.case_id == case_id and (case_id, e.from_account) in victims]
+        return list(dict.fromkeys([*quoted, *found]))
+
     return [
         OtherCase(
             id=other.id,
             is_open=other.status == "OPEN",
             victim_accounts=[n.account_id for n in nodes if n.case_id == other.id and n.state == MoneyState.VICTIM],
-            transfer_refs=[m.transfer_ref for m in messages if m.case_id == other.id and m.transfer_ref],
+            transfer_refs=reported(other.id),
+            started_at=other.opened_at,
             accounts_on_path=[
                 n.account_id
                 for n in nodes

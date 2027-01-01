@@ -58,6 +58,7 @@ class HeldMoney(BaseModel):
     amount: int
     kind: FreezeKind
     status: FreezeStatus
+    since: datetime | None = None  # when the bank first accepted it. Payments after that can't carry this money away
 
 
 class OtherCase(BaseModel):
@@ -68,6 +69,7 @@ class OtherCase(BaseModel):
     victim_accounts: list[str]
     transfer_refs: list[str]
     accounts_on_path: list[str]
+    started_at: datetime | None = None  # when its first message came. The later case joins the earlier one
 
 
 class Correction(BaseModel):
@@ -89,7 +91,7 @@ class CaseView(BaseModel):
     messages: list[CaseMessage]
     answers: list[CallerAnswer] = []
     codes: list[SentCode] = []
-    freezes: list[HeldMoney] = []
+    freezes: list[HeldMoney] = []  # our own, and any old one we released: the bank forgets it after that
     other_cases: list[OtherCase] = []
     corrections: list[Correction] = []
 

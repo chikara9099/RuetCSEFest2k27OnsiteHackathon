@@ -5,7 +5,7 @@ from random import Random
 from hypothesis import given
 from hypothesis import strategies as st
 
-from app.brain.trace import Trail, follow, trace
+from app.brain.trace import Frozen, Trail, follow, trace
 from app.contracts.brain import MoneyState
 from app.contracts.city import CASH, Account, AccountTransfer, LimitedAccount, Transfer
 
@@ -60,9 +60,17 @@ def test_money_sent_back_to_the_victim_is_no_longer_missing() -> None:
     assert follow([THEFT], [pay("T2", 1, 5_000, "A", "VICTIM")]).returned == 5_000
 
 
+def test_payments_after_a_freeze_carry_no_frozen_money() -> None:
+    early, late = pay("T2", 5, 20_000, "A", "B"), pay("T3", 30, 9_000, "A", "C")
+    places = where(follow([THEFT], [early, late], frozen=[Frozen("A", 65_000, THEFT.at + timedelta(minutes=10))]))
+    assert places["A"] == (MoneyState.HELD, 65_000)
+    assert places["B"] == (MoneyState.FREE, 20_000)
+    assert "C" not in places
+
+
 def test_held_only_when_all_of_it_is_held() -> None:
-    assert where(follow([THEFT], [], held={"A": 85_000}))["A"][0] == MoneyState.HELD
-    assert where(follow([THEFT], [], held={"A": 50_000}))["A"][0] == MoneyState.FREE
+    assert where(follow([THEFT], [], frozen=[Frozen("A", 85_000)]))["A"][0] == MoneyState.HELD
+    assert where(follow([THEFT], [], frozen=[Frozen("A", 50_000)]))["A"][0] == MoneyState.FREE
 
 
 PEOPLE = ["VICTIM", "A", "B", "C", "D", CASH]

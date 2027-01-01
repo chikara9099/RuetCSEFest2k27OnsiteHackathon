@@ -230,7 +230,9 @@ Account age gives no points either way, for the reason in BC-C08.
 
 "One sign proves nothing" is the City's own rule (CN-03 §2), so the two-group condition is fixed in code.
 
-**We measured this on all 12 single cases [tested].** The code is in `backend/app/brain/signals.py`, and `backend/tools/check_scoring.py` repeats the check. We set the story points by hand, because the LLM part does not exist yet.
+**The whole Brain has played all 12 single cases and test-3 to test-8, and the real Engine and Brain together have played test-4 and test-5 [tested].** Every outcome matched what we expect in section 13. `backend/tools/play.py` repeats it without the Engine.
+
+**We measured the points on all 12 single cases [tested].** The code is in `backend/app/brain/signals.py`, and `backend/tools/check_scoring.py` repeats the check. We set the story points by hand, because the LLM part does not exist yet.
 
 | Accounts we scored | Result |
 |---|---|
@@ -253,8 +255,10 @@ CN-02 §3 asks for a light check to freeze, because waiting loses money, and a f
 1. **Is the caller the owner?** Compare the customer id with the account. If it isn't theirs on record, CN-02 §3 accepts two things together: the one-time code (`SEND_CODE`, then ask `ONE_TIME_CODE`) and a correct `RECENT_ACTIVITY`. If the SIM changed in the last 72 hours, the code proves nothing (CN-02 §4). Owning the account is not a reason to release it (BC-M04 §2.2).
 2. **Which payment was frozen?** Find it in the records.
 3. **Where does the caller say it came from?** Ask `SOURCE_OF_MONEY`.
-4. **Do the records agree?** Has this payer paid before, with similar amounts, at a similar time of month?
+4. **Do the records agree?** We release if the same payer sent between half and double this amount in at least two earlier months, or if it is a shop with a steady history. Nobody is refused before we asked where the money came from.
 5. **Is the payer one of our victims, or part of the trail?**
+
+Not built yet: the code check for somebody who is not the owner on record. Until then we tell them only that the owner must write (CN-02 §2.3).
 
 Agreement means `RELEASED`. Disagreement means `RELEASE_REFUSED`, with the exact mismatch written down. If the mistake was ours, we release at once and say so.
 
