@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { DocumentLink } from '@/components/References'
 import { Badge, Table } from '@/components/ui'
 import { BANK_NAMES, caseName, minutesUntil, plural, taka, time } from '@/lib/format'
 import { FREEZE_STATUSES } from '@/lib/labels'
@@ -26,16 +27,16 @@ export function FreezeTable({ freezes, now, showCase }: { freezes: Freeze[]; now
             <span className="font-medium">{freeze.account}</span>
             <span className="block text-sm text-quiet">{BANK_NAMES[freeze.bank]}</span>
           </td>
-          <td className="font-medium whitespace-nowrap">{taka(freeze.amount)}</td>
-          <td>
+          <td data-label="Amount" className="font-medium whitespace-nowrap">{taka(freeze.amount)}</td>
+          <td data-label="How long">
             <TimeLeft freeze={freeze} now={now} />
           </td>
-          <td>
+          <td data-label="Status">
             <Badge tone={FREEZE_STATUSES[freeze.status].tone}>{FREEZE_STATUSES[freeze.status].text}</Badge>
           </td>
-          <td>{freeze.basis}</td>
+          <td data-label="Rule">{freeze.basis ? <DocumentLink id={freeze.basis} /> : 'Not recorded'}</td>
           {showCase && (
-            <td>
+            <td data-label="Case">
               {freeze.case_id && (
                 <Link to={`${home}/cases/${freeze.case_id}`} className="text-action underline underline-offset-2">
                   {caseName(freeze)}

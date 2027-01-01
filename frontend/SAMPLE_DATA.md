@@ -8,9 +8,9 @@ One setting decides: `VITE_MOCK`. `1` is sample data, `0` is the real backend. I
 
 | Where | Setting | Now |
 |---|---|---|
-| The deployed site | `VITE_MOCK` in the server's `.env` | If it is not set, `compose.yml` uses `1` |
-| `compose.yml`, service `web` | The default, `${VITE_MOCK:-1}` | **1, sample data** |
-| `.env.example` | `VITE_MOCK=1` | **1, sample data** |
+| The deployed site | `VITE_MOCK` in the server's `.env` | **Check it.** If it is not set, `compose.yml` uses `0` |
+| `compose.yml`, service `web` | The default, `${VITE_MOCK:-0}` | 0, real data |
+| `.env.example` | `VITE_MOCK=0` | 0, real data |
 | `npm run dev` | The environment of your terminal | Sample data, unless it is `0` |
 | `npm run build` by hand | The environment of your terminal | Real backend, unless it is `1` |
 
@@ -23,7 +23,7 @@ Everything is in `frontend/src/lib/mock/`. No page contains sample cases.
 | Runs, and the time on the city clock | `records.ts` | `RUNS`, `CLOCK_START` |
 | Cases: messages, steps, decisions, freezes, money map, links, LLM costs | `records.ts` | `CASES` |
 | Sentences and points of the signs | `records.ts` | `SIGNS`. Keep them the same as `backend/app/brain/signals.py` |
-| Models and jobs in the cost page | `records.ts` | `read`, `write`, `judge` |
+| Models and jobs in the cost page | `records.ts` | `read`, `judge` |
 | Bank documents | `documents.json` | The city's **real** library, 97 documents. Don't edit it by hand |
 | Sign-in accounts and their password | `server.ts` | `FIRST_STATE.users`, `PASSWORD` |
 | Which banks are approved, waiting or suspended | `server.ts` | `FIRST_STATE.banks` |
@@ -63,8 +63,8 @@ It adds run `R-0` (`city_url` is `seed`, and it is marked as a test), case `K-SA
 
 ## Before we submit
 
-- [ ] The routes in [BACKEND_NEEDED.md](BACKEND_NEEDED.md) work
-- [ ] `VITE_MOCK=0` in the server's `.env`, and the defaults in `compose.yml` and `.env.example` are `0`
+- [x] The routes in [BACKEND_NEEDED.md](BACKEND_NEEDED.md) work
+- [ ] `VITE_MOCK=0` in the server's `.env`. The defaults in `compose.yml` and `.env.example` are already `0`
 - [ ] The site is built and deployed again, and the "Sample data" banner is gone
 - [ ] The server's database has no run with `city_url = 'seed'`
 - [ ] `src/lib/mock/` is deleted, together with `usesSampleData` and the four uses in part 3

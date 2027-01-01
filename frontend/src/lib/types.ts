@@ -144,6 +144,8 @@ export type Step = {
   reason: string
   result: string
   failed: boolean
+  /** Masked if it is at another bank. The real backend does not send it yet, see BACKEND_NEEDED.md. */
+  account?: string | null
   caller_words_hidden: boolean
   documents: string[]
   evidence: string[]

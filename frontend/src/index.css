@@ -54,3 +54,31 @@
     }
   }
 }
+
+/* Tables on a phone: one card for each row. */
+@media (width < 40rem) {
+  .stacks thead {
+    display: none;
+  }
+  .stacks :is(tbody, tr, td) {
+    display: block;
+  }
+  .stacks tr {
+    padding-block: 0.75rem;
+  }
+  .stacks td {
+    padding: 0.25rem 0;
+  }
+  .stacks td[data-label] {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+  }
+  .stacks td[data-label]::before {
+    content: attr(data-label);
+    color: var(--color-quiet);
+  }
+  .stacks td[data-label] > * {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

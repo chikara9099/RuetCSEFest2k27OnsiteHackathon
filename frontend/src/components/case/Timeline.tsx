@@ -13,7 +13,10 @@ function StepLine({ step }: { step: Step }) {
       </time>
       <span className={`hidden sm:block ${step.failed ? 'font-bold text-lost' : 'text-quiet'}`}>{STEP_KINDS[step.kind]}</span>
       <div>
-        <p className={`font-medium ${step.failed ? 'text-lost' : ''}`}>{step.title}</p>
+        <p className={`font-medium ${step.failed ? 'text-lost' : ''}`}>
+          {step.title}
+          {step.account && !step.title.includes(step.account) && `, account ${step.account}`}
+        </p>
         {step.reason && <p className="mt-1">Why: {step.reason}</p>}
         {step.result && <p className="mt-1 text-quiet">{step.result}</p>}
         {step.caller_words_hidden && <p className="mt-1 text-quiet">The caller’s words stay with their own bank.</p>}

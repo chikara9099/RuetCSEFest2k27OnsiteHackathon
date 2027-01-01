@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { CaseLabels } from '@/components/CaseLabels'
 import { Choices, Empty, Loaded, PageTitle } from '@/components/ui'
-import { caseName, taka, time } from '@/lib/format'
+import { caseName, summaryOf, taka, time } from '@/lib/format'
 import { usePortal } from '@/lib/portal'
 import { useCases } from '@/lib/queries'
 import type { CaseRow } from '@/lib/types'
@@ -33,7 +33,7 @@ function CaseLine({ row }: { row: CaseRow }) {
             </span>
           )}
         </div>
-        <p className="mt-1 max-w-3xl">{row.summary}</p>
+        <p className="mt-1 max-w-3xl">{summaryOf(row)}</p>
         {row.urgent.map((reason) => (
           <p key={reason} className="mt-1 font-medium text-lost">
             {reason}

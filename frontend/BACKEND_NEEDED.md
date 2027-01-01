@@ -9,43 +9,16 @@ What differs from the plan below: gap 3 is solved with a `bank` column on `steps
 - **A working example of every route:** [src/lib/mock/server.ts](src/lib/mock/server.ts).
 - **A working example of `view_case`:** [src/lib/mock/view.ts](src/lib/mock/view.ts).
 
-## What we need from whom
+## What we still need, and from whom
 
-### A, rayhannn2003 (Engine)
+On 1 January the pages ran against the real backend with `app.portal.seed`: sign-up, approval, cases for three banks, a correction, notices, suspension and every admin page work. They have not been tried on a live run yet.
 
-The Engine is on `main` since 12:24. Once it plays a run, check each of these in the database:
-
-| Need | Used for |
+| Who | Need |
 |---|---|
-| `runs`: `status`, `starts_at`, `ends_at`, `clock_city_at`, `clock_real_at`, `connected_banks`, and `is_test` set on test runs | City clock, run picker, time left on a freeze |
-| `cases` and `messages` filled, with `outcome`, `message_to_caller`, `report_to_bank` and `reply` | Case list and case page |
-| `freezes` with the current `status`, and `lapses_at` on every temporary one | Freezes page, and the "urgent" label |
-| Every request, result and failure through `record_step`, with `account_id` and `failed` | Timeline, activity page, failures for each bank |
-| `has_caller_words=True` on every step whose `result` quotes the caller | Without it, another bank could read the caller's words |
-| `files.content` saved | Opening a caller's PDF |
-| Answers to gaps 1 and 3 below, because they change `tables.py` | Approving officers, failures for each bank |
-
-### B, chikara9099 (Brain)
-
-| Need | Used for |
-|---|---|
-| `decisions` with `reason`, `score`, `signals`, `documents`, `evidence`, `confidence` and `unsure_about` | "Why we decided this", and the "unsure" label |
-| `money_nodes` and `money_edges`, updated as the money moves | Money map, and the held, free and lost amounts |
-| `case_links` | Linked cases (2 marks) |
-| `llm_calls` with `case_id`, `job`, `model`, `cost_usd`, and `error` on a failed call | LLM cost page |
-| A case `summary` of two sentences, without the caller's name or words (gap 2) | Every bank on the path reads it |
-| Use of `corrections` in later decisions, with their ids in `corrections_used` | Officer corrections (2 marks) |
-
-### C, bayazid33 (Portal)
-
-- All routes below, sign-in and sessions, and `view_case`.
-- **A way to create the first admin.** Nobody can sign up as one, so it needs a command, such as `python -m app.portal.create_admin`.
-- `answer_question` with live notices.
-- Done: the 97 documents load with `python -m app.answers.load_library`. `documents.text` is Markdown, except for PDFs. `documents.summary` is still empty, and the page works without it.
-
-### All three
-
-Agree on what our own admin may see of a case: see "Decision to confirm" at the end.
+| A | `account` on each step: see `steps[].account` below |
+| A | On the server's `.env`: `VITE_MOCK=0`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` with at least 10 characters. Without the last two there is no admin, so nobody can approve a bank |
+| A | `is_test` set on our own runs, so that judges see the evaluation run first |
+| All three | Agree on what our own admin may see of a case: see "Decision to confirm" at the end |
 
 ## How to switch to the real backend
 
@@ -53,8 +26,8 @@ Agree on what our own admin may see of a case: see "Decision to confirm" at the 
 |---|---|
 | `npm run dev` | Sample data, with a banner that says so |
 | `VITE_MOCK=0 npm run dev` | The real backend at `127.0.0.1:8000`. In PowerShell: `$env:VITE_MOCK='0'; npm run dev` |
-| `npm run build` | The real backend. Until the routes exist, the page says that it is not connected yet |
-| The deployed site | **Sample data for now**, because `compose.yml` builds it with `VITE_MOCK=1` |
+| `npm run build` | The real backend |
+| The deployed site | The real backend, unless the server's `.env` still has `VITE_MOCK=1` |
 | `VITE_MOCK=1 npm run build` | Sample data in a build, for a demo only. Never submit this |
 
 [SAMPLE_DATA.md](SAMPLE_DATA.md) lists every place with sample data, and what to do before we submit.
@@ -128,6 +101,12 @@ Agree on what our own admin may see of a case: see "Decision to confirm" at the 
 | `can_correct` | The reader is an officer of the decision's bank, and there is no correction yet |
 | `links[].can_open` | False if the other case does not concern this bank. Then `city_case_id` is null |
 
+**`steps[].account` is still missing (A).** The Engine's titles often say only "Decided to hold the money", so an officer can't see which account a step is about. Add `account: str | None` to `StepRow` in `shapes.py`, and `account=step.account_id` in `_step`. `mask` already hides other banks' accounts, and the page shows it as soon as it arrives.
+
+**`decisions[].subject`** is an account, a freeze (`FZ-`) or a message. The page gives each its own title. A decision about a message belongs to the caller's bank.
+
+**`summary` is empty** when no money was traced, such as for a question or a release request. Send it as it is: the page writes a sentence from the status and the outcome.
+
 **Masking.** Another bank's account becomes `••17`. Do this in free text too: step titles, reasons, results and evidence lists also contain account ids.
 
 ## Gaps in the tables and contracts
@@ -135,7 +114,7 @@ Agree on what our own admin may see of a case: see "Decision to confirm" at the 
 These need a decision by the person named.
 
 1. **Officers are not approved one by one (A, C).** Only the bank has a status. A second person who signs up for an approved bank would get in at once. For today the sample refuses a sign-up for a bank that already has an account (`409`). The full solution is a status on `users`.
-2. **`summary` must be safe for every bank on the path (B).** It is one text for all readers, so it must not contain the caller's name or words. The same is true for `title` and `reason` of a step: only `result` is hidden by `has_caller_words`.
+2. **Solved: what every bank on the path may read.** The Engine's `summary` names no person and no account, and `view_case` hides the closing report from other banks.
 3. **No failure time for a bank (A).** The Banks page counts failed steps through `account_id`. A failure without an account belongs to no bank. A `bank` column on `steps` would fix this.
 
 ## Decision to confirm

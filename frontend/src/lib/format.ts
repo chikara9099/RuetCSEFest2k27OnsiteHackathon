@@ -1,4 +1,4 @@
-import type { BankId } from '@/lib/types'
+import type { BankId, CaseStatus, Outcome } from '@/lib/types'
 
 export const BANK_NAMES: Record<BankId, string> = {
   BCB: 'Byte City Bank',
@@ -23,6 +23,16 @@ export const taka = (amount: number) => `${amount.toLocaleString('en-US')} Tk`
 export const dollars = (amount: number) => `$${amount.toFixed(amount >= 1 ? 2 : 4)}`
 /** A question that only needed a reply never gets a case in the city. */
 export const caseName = (row: { city_case_id: string | null }) => row.city_case_id ?? 'No case number'
+
+/** The Engine writes a summary only when it traced money, so questions and release requests have none. */
+export function summaryOf(row: { summary: string; status?: CaseStatus; outcome?: Outcome | null }): string {
+  if (row.summary) return row.summary
+  if (row.status === 'ANSWERED') return 'This message only needed a reply.'
+  if (row.outcome === 'RELEASED') return 'A customer asked for frozen money back, and we released it.'
+  if (row.outcome === 'RELEASE_REFUSED') return 'A customer asked for frozen money back, and it stays frozen.'
+  if (row.outcome === 'DUPLICATE') return 'Another case already covers this theft.'
+  return 'No stolen money was traced in this case.'
+}
 
 /** Whole minutes between two city times, never below zero. */
 export const minutesUntil = (at: string, now: string) =>

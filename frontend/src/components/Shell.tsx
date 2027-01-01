@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Button, Problem } from '@/components/ui'
 import { usesSampleData } from '@/lib/api'
 import { BANK_NAMES, minutesUntil, time } from '@/lib/format'
@@ -62,6 +63,7 @@ export function Shell({ me }: { me: Me }) {
   const runs = useRuns()
   const signOut = useSignOut()
   const home = homeOf(me)
+  const { pathname } = useLocation()
   const run = runs.data?.find((item) => item.id === pickedRun) ?? runs.data?.[0]
 
   return (
@@ -76,7 +78,7 @@ export function Shell({ me }: { me: Me }) {
             Sign out
           </button>
         </div>
-        <nav aria-label="Pages" className="flex gap-1 overflow-x-auto p-3 lg:mt-4 lg:flex-col">
+        <nav aria-label="Pages" className="flex flex-wrap gap-1 p-3 lg:mt-4 lg:flex-col">
           {PAGES[home].map(([path, text]) => (
             <NavLink
               key={path}
@@ -117,7 +119,9 @@ export function Shell({ me }: { me: Me }) {
           )}
         </div>
         <main className="max-w-6xl px-5 py-8 lg:px-8">
-          <Outlet context={{ me, run, home } satisfies Portal} />
+          <ErrorBoundary key={pathname}>
+            <Outlet context={{ me, run, home } satisfies Portal} />
+          </ErrorBoundary>
         </main>
       </div>
     </div>

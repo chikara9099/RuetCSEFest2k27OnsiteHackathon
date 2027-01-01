@@ -7,28 +7,31 @@ import { CaseLabels } from '@/components/CaseLabels'
 import { FreezeTable } from '@/components/FreezeTable'
 import { MoneyBar } from '@/components/MoneyBar'
 import { Empty, Loaded, Section } from '@/components/ui'
-import { caseName, dollars, time } from '@/lib/format'
+import { caseName, dollars, summaryOf, time } from '@/lib/format'
 import { VIEWER_NOTES } from '@/lib/labels'
 import { usePortal } from '@/lib/portal'
 import { useCase } from '@/lib/queries'
 import type { CaseDetail, CaseLink } from '@/lib/types'
 
 function Attention({ detail }: { detail: CaseDetail }) {
-  if (detail.urgent.length + detail.unsure.length === 0) return null
+  // Two freezes or two accounts can give the same sentence. Once is enough.
+  const urgent = [...new Set(detail.urgent)]
+  const unsure = [...new Set(detail.unsure)]
+  if (urgent.length + unsure.length === 0) return null
   return (
     <div className="mt-6 grid gap-4 md:grid-cols-2">
-      {detail.urgent.length > 0 && (
+      {urgent.length > 0 && (
         <div className="rounded-md bg-lost/10 px-4 py-3">
           <h2 className="font-bold text-lost">Urgent</h2>
-          {detail.urgent.map((reason) => (
+          {urgent.map((reason) => (
             <p key={reason}>{reason}</p>
           ))}
         </div>
       )}
-      {detail.unsure.length > 0 && (
+      {unsure.length > 0 && (
         <div className="rounded-md bg-free/10 px-4 py-3">
           <h2 className="font-bold text-free">What we are unsure about</h2>
-          {detail.unsure.map((reason) => (
+          {unsure.map((reason) => (
             <p key={reason}>{reason}</p>
           ))}
         </div>
@@ -58,11 +61,12 @@ function CaseBody({ detail }: { detail: CaseDetail }) {
   return (
     <>
       <header>
+        <title>{`Case ${caseName(detail)} | Golden Hour`}</title>
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-3xl font-bold">Case {caseName(detail)}</h1>
           <CaseLabels row={detail} />
         </div>
-        <p className="mt-3 max-w-3xl text-lg">{detail.summary}</p>
+        <p className="mt-3 max-w-3xl text-lg">{summaryOf(detail)}</p>
         <p className="mt-2 text-quiet">
           Opened {time(detail.opened_at)}
           {detail.closed_at && `, closed ${time(detail.closed_at)}`}. LLM cost {dollars(detail.llm_cost_usd)}.
@@ -95,8 +99,8 @@ function CaseBody({ detail }: { detail: CaseDetail }) {
         {detail.decisions.length === 0 ? (
           <Empty>
             {detail.viewer === 'admin'
-              ? 'No decision about an account was made in this case.'
-              : 'No decision was made about an account at your bank. Each bank reads the reasons for its own accounts.'}
+              ? 'No decision was made in this case yet.'
+              : 'No decision was made about your bank in this case. Each bank reads the reasons for its own accounts.'}
           </Empty>
         ) : (
           <div className="space-y-4">

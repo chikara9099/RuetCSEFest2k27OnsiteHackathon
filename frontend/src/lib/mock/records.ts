@@ -68,6 +68,7 @@ function step(clock: string, kind: StepKind, title: string, more: Partial<RawSte
     reason: '',
     result: '',
     failed: false,
+    account: null,
     caller_words: false,
     bank: null,
     documents: [],
@@ -106,7 +107,6 @@ const edge = (ref: string, clock: string, from: string, to: string, amount: numb
   stolen_amount: stolen,
 })
 const read = (cost_usd: number, failed = false): RawCall => ({ job: 'read_message', model: 'gpt-6-luna', cost_usd, failed })
-const write = (cost_usd: number): RawCall => ({ job: 'write_explanation', model: 'gpt-6-luna', cost_usd, failed: false })
 const judge = (cost_usd: number): RawCall => ({ job: 'judge', model: 'gpt-6.2-sol', cost_usd, failed: false })
 
 const emptyCase = {
@@ -203,6 +203,21 @@ export const CASES: RawCase[] = [
     ],
     decisions: [
       {
+        id: 'decision-1',
+        at: at('23:09'),
+        subject: 'MSG-1',
+        bank: 'BCB',
+        verdict: 'hold',
+        reason: 'The caller says that the money was taken, and the records show this payment to somebody new.',
+        score: null,
+        signals: [],
+        documents: ['CN-03'],
+        evidence: ['MSG-1'],
+        confidence: 'high',
+        unsure_about: [],
+        corrections_used: [],
+      },
+      {
         id: 'decision-1a',
         at: at('23:09'),
         subject: 'DW-5530',
@@ -256,7 +271,9 @@ export const CASES: RawCase[] = [
         result: 'BC-7718 passed on 24,000 Tk to DW-5530 and 40,000 Tk to NB-3308 within three minutes.',
         evidence: ['TX-9001', 'TX-9004', 'TX-9005'],
       }),
-      step('23:09', 'decision', 'Hold 24,000 Tk at Doel Wallet', {
+      step('23:09', 'decision', 'Decided to hold the money', {
+        account: 'DW-5530',
+        result: 'Score 7',
         reason: 'The wallet received the money through an account that kept nothing. A trace is enough proof here.',
         documents: ['DW-C11'],
         evidence: ['TX-9004'],
@@ -271,7 +288,9 @@ export const CASES: RawCase[] = [
         caller_words: true,
         evidence: ['ST-21'],
       }),
-      step('23:14', 'decision', 'Hold 40,000 Tk at Neon Bank', {
+      step('23:14', 'decision', 'Decided to hold the money', {
+        account: 'NB-3308',
+        result: 'Score 9',
         reason: 'Signs from two groups, and the same account is linked to another victim.',
         documents: ['NB-C14'],
         evidence: ['TX-9005', 'ST-21'],
@@ -286,7 +305,7 @@ export const CASES: RawCase[] = [
       step('23:20', 'result', 'Neon Bank froze 40,000 Tk until 23:36', { evidence: ['FZ-12'], bank: 'NEON' }),
     ],
     links: [{ case_id: 'case-2', account: 'NB-3308' }],
-    calls: [read(0.0003), read(0.0002, true), { ...read(0.0009), model: 'gpt-6.1-terra' }, write(0.0005)],
+    calls: [read(0.0003), read(0.0002, true), { ...read(0.0009), model: 'gpt-6.1-terra' }],
   },
   {
     ...emptyCase,
@@ -366,7 +385,9 @@ export const CASES: RawCase[] = [
         result: 'Amount and time match transfer TX-8990.',
         evidence: ['F-7', 'TX-8990'],
       }),
-      step('23:04', 'decision', 'Hold the 22,000 Tk still at Neon Bank', {
+      step('23:04', 'decision', 'Decided to hold the money', {
+        account: 'NB-3308',
+        result: 'Score 5',
         reason: 'The amount is below 25,000 Tk, so a trace allows a permanent freeze.',
         documents: ['NB-M03'],
         evidence: ['TX-8990'],
@@ -379,7 +400,6 @@ export const CASES: RawCase[] = [
     calls: [
       read(0.0003),
       { job: 'read_file', model: 'gpt-6-luna', cost_usd: 0.0014, failed: false },
-      write(0.0006),
     ],
   },
   {
@@ -411,7 +431,7 @@ export const CASES: RawCase[] = [
         subject: 'OH-1902',
         bank: 'OHB',
         verdict: 'do_not_hold',
-        reason: 'A close call. Signs from two groups point to theft, but nothing has left the account and the story gives no detail.',
+        reason: 'It was a close call. Nothing has left the account, and the story gives no detail.',
         score: 3,
         signals: [
           signal('unusual_sum', 'OH-1902'),
@@ -421,8 +441,8 @@ export const CASES: RawCase[] = [
         evidence: ['TX-9022', 'OH-1902'],
         confidence: 'low',
         unsure_about: [
-          'We do not know yet how the payment was made. The caller’s statement could settle it.',
-          'The owner may be selling something for a large sum, which would look the same.',
+          'It could also be: an account that collects stolen money and waits before it passes it on.',
+          'This would change our mind: the money leaves in cash or in round pieces.',
         ],
         corrections_used: [{ id: 'correction-old', reason: 'A single large payment was a land sale, not theft.' }],
       },
@@ -434,7 +454,9 @@ export const CASES: RawCase[] = [
         evidence: ['MSG-5'],
       }),
       step('23:19', 'lookup', 'Found the payment, still at Old Harbour Bank', { evidence: ['TX-9022'], bank: 'OHB' }),
-      step('23:20', 'decision', 'Do not hold yet, and watch the account', {
+      step('23:20', 'decision', 'Decided not to hold the money', {
+        account: 'OH-1902',
+        result: 'Score 3',
         reason: 'The score is 3, below the limit of 5. An officer’s earlier correction about large single payments was used.',
         documents: ['CN-03', 'OH-M05'],
         evidence: ['TX-9022', 'OH-1902'],
@@ -504,14 +526,16 @@ export const CASES: RawCase[] = [
         evidence: ['MSG-3'],
       }),
       step('23:06', 'lookup', 'Found eleven earlier payments to the same shop', { evidence: ['TX-8971'], bank: 'DOEL' }),
-      step('23:06', 'decision', 'Do not hold the shop’s money', {
+      step('23:06', 'decision', 'Decided not to hold the money', {
+        account: 'DW-2207',
+        result: 'Score -8',
         reason: 'An honest shop is never frozen, and a quarrel over goods is not theft.',
         documents: ['CN-03'],
         bank: 'DOEL',
       }),
       step('23:12', 'close', 'Closed as rejected', { result: 'The caller was told why.' }),
     ],
-    calls: [read(0.0002), write(0.0004)],
+    calls: [read(0.0002)],
   },
   {
     ...emptyCase,
@@ -522,8 +546,7 @@ export const CASES: RawCase[] = [
     outcome: 'RELEASED',
     opened_at: at('23:10'),
     closed_at: at('23:24'),
-    summary:
-      'A tutor asked for 12,000 Tk that Neon Bank had frozen by mistake. The same family pays this amount every month, so the money was released.',
+    summary: '',
     message_to_caller: 'Your 12,000 Tk is free again. The records show a regular monthly payment. We are sorry for the trouble.',
     report_to_bank: 'An old freeze was released. The payer has sent the same amount in each of the last six months.',
     messages: [
@@ -554,11 +577,11 @@ export const CASES: RawCase[] = [
       {
         id: 'decision-5',
         at: at('23:17'),
-        subject: 'NB-1185',
+        subject: 'FZ-3',
         bank: 'NEON',
         verdict: 'release',
         reason: 'The caller owns the account, and the records agree with where they say the money came from.',
-        score: -3,
+        score: null,
         signals: [
           signal('paid_before', 'TX-8102'),
         ],
@@ -576,7 +599,7 @@ export const CASES: RawCase[] = [
         evidence: ['MSG-4'],
       }),
       step('23:11', 'request', 'Asked where the money came from', { documents: ['CN-02'] }),
-      step('23:17', 'decision', 'Release 12,000 Tk', {
+      step('23:17', 'decision', 'Decided to release the money', {
         reason: 'Owner, payment and source all match the records.',
         documents: ['CN-02', 'NB-M03'],
         evidence: ['ST-18', 'TX-8102'],
@@ -585,7 +608,7 @@ export const CASES: RawCase[] = [
       step('23:19', 'result', 'Neon Bank released 12,000 Tk', { evidence: ['FZ-3'], bank: 'NEON' }),
       step('23:24', 'close', 'Closed as released'),
     ],
-    calls: [read(0.0002), write(0.0004)],
+    calls: [read(0.0002)],
   },
   {
     ...emptyCase,
@@ -595,7 +618,24 @@ export const CASES: RawCase[] = [
     status: 'ANSWERED',
     opened_at: at('23:16'),
     closed_at: at('23:16'),
-    summary: 'A customer asked when the branches open on Thursday. The answer used the bank’s own notice.',
+    summary: '',
+    decisions: [
+      {
+        id: 'decision-6',
+        at: at('23:16'),
+        subject: 'MSG-6',
+        bank: 'BCB',
+        verdict: 'answer',
+        reason: 'It is an ordinary question.',
+        score: null,
+        signals: [],
+        documents: [],
+        evidence: ['MSG-6'],
+        confidence: 'high',
+        unsure_about: [],
+        corrections_used: [],
+      },
+    ],
     messages: [
       {
         id: 'MSG-6',
@@ -663,7 +703,7 @@ export const CASES: RawCase[] = [
       step('21:20', 'result', 'Byte City Bank froze 15,000 Tk for good', { evidence: ['FZ-1'], bank: 'BCB' }),
       step('21:25', 'close', 'Closed as recovered'),
     ],
-    calls: [read(0.0002), write(0.0004)],
+    calls: [read(0.0002)],
   },
 ]
 

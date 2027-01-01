@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Empty, Loaded, PageTitle, Section, Table } from '@/components/ui'
-import { caseName, dollars, plural } from '@/lib/format'
+import { caseName, dollars, plural, summaryOf } from '@/lib/format'
 import { jobName } from '@/lib/labels'
 import { usePortal } from '@/lib/portal'
 import { useCosts } from '@/lib/queries'
@@ -64,9 +64,9 @@ export function CostPage() {
                           {caseName(line)}
                         </Link>
                       </td>
-                      <td className="max-w-xl">{line.summary}</td>
-                      <td>{line.calls}</td>
-                      <td className="font-medium tabular-nums">{dollars(line.cost_usd)}</td>
+                      <td className="max-w-xl">{summaryOf(line)}</td>
+                      <td data-label="Calls">{line.calls}</td>
+                      <td data-label="Cost" className="font-medium tabular-nums">{dollars(line.cost_usd)}</td>
                     </tr>
                   ))}
                 </Table>

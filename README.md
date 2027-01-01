@@ -2,7 +2,14 @@
 
 A service that reads bank customers' messages, follows stolen money across Byte City's banks, asks the right bank to hold it, and shows an officer why.
 
-Read [PLAN.md](PLAN.md) for the design and [PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md) for the task.
+| To | Open |
+|---|---|
+| See how it works, in six diagrams | [docs/README.md](docs/README.md) |
+| Check each part yourself, with the optional tasks | [docs/CHECKS.md](docs/CHECKS.md) |
+| Read every design choice, and what we turned down | [PLAN.md](PLAN.md) |
+| Read the task | [PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md) |
+
+The rest of this page is for the people who build and run it.
 
 ## Who owns what
 

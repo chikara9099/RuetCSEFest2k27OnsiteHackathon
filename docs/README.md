@@ -1,3 +1,206 @@
-# Diagrams for the judges
+# How Golden Hour works
 
-They must be here by 4:00 PM. The first two are in [PLAN.md](../PLAN.md), sections 3 and 4.
+Golden Hour reads a bank customer's message, follows the stolen money across banks, and asks the right bank to hold it under that bank's own rule. Then it shows an officer exactly why.
+
+**The main idea:** AI reads messages and weighs close calls. Ordinary code follows the money, checks the bank's rule and sends the request. **An AI answer alone can never freeze an account.**
+
+| Diagram | The question it answers |
+|---|---|
+| [1. The system](#1-the-system) | What runs where? |
+| [2. The loop of one case](#2-the-loop-of-one-case) | What happens when something changes? |
+| [3. From a message to a freeze](#3-from-a-message-to-a-freeze) | Who decides: AI or code? |
+| [4. When a bank does not answer](#4-when-a-bank-does-not-answer) | How do we avoid freezing twice? |
+| [5. When an AI model does not answer](#5-when-an-ai-model-does-not-answer) | What if the AI is slow or down? |
+| [6. Who sees what](#6-who-sees-what) | What may each bank see of a shared case? |
+
+To try each part yourself, open [CHECKS.md](CHECKS.md). The full reasoning, with every option we turned down, is in [PLAN.md](../PLAN.md).
+
+---
+
+## 1. The system
+
+```mermaid
+flowchart TB
+    City["Byte City<br/>banks and customers"]
+    People["Admin and<br/>bank officers"]
+    AI["OpenAI API<br/>main and backup models"]
+
+    subgraph Server["One server, Docker Compose"]
+        Caddy["Caddy<br/>web server"]
+        UI["React portal"]
+        API["api process<br/>saves events, serves the portal"]
+        DB[("PostgreSQL<br/>events, cases, steps,<br/>requests, timers, costs")]
+        Worker["worker process<br/>handles the cases"]
+    end
+
+    City -->|events| Caddy
+    People --> Caddy
+    Caddy --> UI
+    Caddy --> API
+    API <-->|save first, then answer 200| DB
+    DB <-->|new work, every step| Worker
+    Worker -->|look up, ask, freeze, close| City
+    Worker -->|read, weigh| AI
+```
+
+**Why two processes?** The city needs an answer within 5 seconds. The `api` process only saves the event, so a slow PDF or AI call can never delay it. The `worker` can stop at any moment without losing an event.
+
+**Why no separate queue?** PostgreSQL holds the data, the waiting work and the timers. A change and the work that follows from it are saved together, or not at all.
+
+---
+
+## 2. The loop of one case
+
+```mermaid
+flowchart TD
+    E["Something happened<br/>message, answer, transfer, new rule, timer"]
+    K["1. What do we know?<br/>Load the case and follow the money again"]
+    S["2. What should be true?<br/>Goals, each with its reasons"]
+    M{"3. What is missing?<br/>Compare with what we already asked for"}
+    X["4. Write the request down, then send it"]
+    W["Wait for the next event"]
+    E --> K --> S --> M
+    M -->|something| X --> W
+    M -->|nothing| W
+    W --> E
+```
+
+It works like a thermostat: compare what should be true with what is true, and fix only the difference. One loop therefore covers four problems that would each need special code:
+
+- **The same event arrives twice:** nothing is missing, so nothing is sent.
+- **The worker restarts:** the loop runs again for every open case.
+- **A bank changes its rule:** what should be true changes, so a new request appears.
+- **An answer gets lost:** we look at the bank's own list, then compare again.
+
+---
+
+## 3. From a message to a freeze
+
+The two **AI** steps are marked. Everything else is ordinary code.
+
+```mermaid
+flowchart TD
+    Msg["Customer's message, and any PDF"]
+    Read["<b>AI:</b> read it<br/>kind, amount, time, story"]:::ai
+    Check["Check every claim<br/>against the bank records"]
+    Trace["Follow the money<br/>through every account it reached"]
+    Score["Score each account<br/>signs for theft and for an honest owner"]
+    Level{"How strong<br/>are the signs?"}
+    Judge["<b>AI:</b> second look<br/>moves the score by 2 points at most"]:::ai
+    Again{"5 points<br/>or more?"}
+    Watch["Do not hold<br/>keep watching if it is suspicious"]
+    Rule["Pick the bank's rule<br/>and the proof it needs"]
+    Hold["Ask the bank to hold<br/>only the stolen amount"]
+
+    Msg --> Read --> Check --> Trace --> Score --> Level
+    Level -->|"5 or more, two kinds of sign"| Rule
+    Level -->|"3 or 4, two kinds of sign"| Judge
+    Level -->|"less, or one kind of sign"| Watch
+    Judge --> Again
+    Again -->|yes| Rule
+    Again -->|no| Watch
+    Rule --> Hold
+
+    classDef ai fill:#dbe8ff,stroke:#0b57d0,color:#10182a
+```
+
+- **The story is not proof.** What the caller says never counts as one of the two kinds of sign.
+- **Honest people are protected.** A steady shop, or a sender who paid the account before, takes 3 points away.
+- **The AI can't press a button.** It has no tools, so an order hidden in a message or a PDF has nothing to control.
+- **Rules are cards that code picks.** Each [rule card](../knowledge/rules) quotes the bank's document, and the service refuses to load a card whose quote is not there. If a bank changes its rule during a run, AI reads the new document, and code checks what it read before we use it.
+
+---
+
+## 4. When a bank does not answer
+
+A missing answer is dangerous: the freeze may have happened. So we never send it again before looking.
+
+```mermaid
+sequenceDiagram
+    participant W as Worker
+    participant D as PostgreSQL
+    participant B as Bank
+
+    W->>D: Write the freeze request down
+    W->>B: Ask for the freeze
+    B--xW: No answer
+    W->>D: Mark it UNKNOWN
+    W->>B: Ask for the list of our requests
+    B-->>W: The list
+    alt The request is on the list
+        W->>D: Adopt it, and wait for its result
+    else It is not there
+        W->>B: Ask for the freeze again
+    end
+```
+
+| What goes wrong | What we do |
+|---|---|
+| The same event comes twice | The database accepts each event number once per run |
+| An event is missing | After 3 seconds we read the city's inbox |
+| The worker stops | At the next start we read what we missed, look up any freeze that was being sent, and continue every open case |
+| A bank is down | The request did not happen, so we try again with growing waits. Other banks carry on |
+| A temporary freeze is about to end | A timer renews it, or makes it permanent when the proof is there |
+| The money moves before the freeze | We follow it from the new account |
+| The run is about to end | 4 city minutes before the end, every open case gets an honest outcome |
+| Our own decision was wrong | A complaint or new evidence starts a fresh check, and we can release the money |
+
+---
+
+## 5. When an AI model does not answer
+
+```mermaid
+flowchart LR
+    Job["A reading job"] --> Main["Main model"]
+    Main -->|good answer| Use["Check it, then use it"]
+    Main -->|"fails, or takes 6 seconds"| Backup["Ask the backup model too"]
+    Backup -->|first good answer| Use
+    Backup -->|both fail| Plain["Simple rules in code<br/>marked as unsure"]
+```
+
+| Work | Main model | Backup |
+|---|---|---|
+| Reading messages, answering questions | `gpt-6-luna` | `gpt-6.1-terra` |
+| Reading scanned files | `gpt-6.1-terra` | `gpt-6.2-sol` |
+| Close calls and new bank rules | `gpt-6.2-sol` | `gpt-6.3-astra` |
+
+- **The cheapest model that reads well goes first.** We measured this on messages and scans that we made ourselves. The results are in [PLAN.md, section 7](../PLAN.md#7-ai-engineering).
+- **The large model works only when its answer can change the result.** It gets 12 seconds instead of 6. If it fails, the score stays as it is.
+- **Scans need AI.** The simple rules can read a message, but not a picture.
+- **Every call is saved with its cost**, and the same input is never paid for twice.
+
+---
+
+## 6. Who sees what
+
+A case can cross several banks. Each bank sees enough to justify holding its own customer's money, and no more.
+
+```mermaid
+flowchart TD
+    Ask["A bank officer opens a case"] --> In{"Signed in, and<br/>bank approved?"}
+    In -->|no| Stop["No access"]
+    In -->|yes| Mine{"Did our customer write?"}
+    Mine -->|yes| Caller["The caller's name, words and files,<br/>every step, our own decisions"]
+    Mine -->|no| Path{"Did the money touch<br/>an account here?"}
+    Path -->|yes| Own["The money's path and our own decisions,<br/>without the caller's name or words"]
+    Path -->|no| None["The case does not exist for us"]
+```
+
+| | The caller's bank | A bank on the money's path | Any other bank | Our admin |
+|---|---|---|---|---|
+| Caller's name, words and files | Yes | No | No | No |
+| Its own accounts | In full | In full | – | In full |
+| Other banks' accounts | Last 2 digits | Last 2 digits | – | In full |
+| Reasons for a decision | Its own | Its own | – | All |
+
+**The server enforces this, not the page.** One function, [`view_case`](../backend/app/portal/view_case.py), builds every answer. The bank's status is read on every request, so a suspension works on the next click.
+
+---
+
+## Limits we know about
+
+- When stolen and honest money mix in one account, nobody can tell the notes apart. We treat the first money out as the stolen money.
+- We set the points by hand and tuned them on the local test problems. A new trick may need new points.
+- All our models come from one company. If it is down, we can still read simple messages, but not scans.
+- One server is one point of failure. The city keeps every event, so we catch up, but minutes are lost.
+- A skilled liar whose records look normal can still get past us.

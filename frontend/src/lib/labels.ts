@@ -1,4 +1,4 @@
-import type { BankStatus, CaseViewer, Freeze, MoneyState, Outcome, SignalGroup, StepKind, Verdict } from '@/lib/types'
+import type { BankStatus, CaseViewer, Decision, Freeze, MoneyState, Outcome, SignalGroup, StepKind, Verdict } from '@/lib/types'
 
 export type Tone = 'good' | 'warn' | 'bad' | 'info' | 'plain'
 type Label = { text: string; tone: Tone }
@@ -18,7 +18,7 @@ export const VERDICTS: Record<Verdict, Label> = {
   do_not_hold: { text: 'Do not hold', tone: 'plain' },
   release: { text: 'Release the money', tone: 'good' },
   keep_frozen: { text: 'Keep it frozen', tone: 'warn' },
-  answer: { text: 'Answer the question', tone: 'info' },
+  answer: { text: 'Answer the message', tone: 'info' },
   refuse: { text: 'Refuse the request', tone: 'plain' },
 }
 
@@ -74,12 +74,26 @@ export const VIEWER_NOTES: Record<CaseViewer, string> = {
   admin: 'You see how the service handled the case. The caller’s name, words and files stay with their bank.',
 }
 
+const isAccount = (subject: string) => /^(BC|DW|NB|OH|SK)-/.test(subject)
+
+/** The Brain learns only from decisions to hold or not to hold an account (backend/app/brain/corrections.py). */
+export const teachesLaterCases = ({ verdict, subject }: Pick<Decision, 'verdict' | 'subject'>) =>
+  isAccount(subject) && (verdict === 'hold' || verdict === 'do_not_hold')
+
+/** A decision is about an account, about a freeze that somebody wants to end, or about the message itself. */
+export function decisionTitle({ verdict, subject }: Pick<Decision, 'verdict' | 'subject'>): string {
+  const { text } = VERDICTS[verdict]
+  if (isAccount(subject)) return `${text}: ${subject}`
+  if (subject.startsWith('FZ-')) return `${text}: freeze ${subject}`
+  return `The caller’s message: ${text.toLowerCase()}`
+}
+
 const LLM_JOBS: Record<string, string> = {
   read_message: 'Reading messages',
   read_file: 'Reading files',
   judge: 'Judging close calls',
+  pick_documents: 'Finding the right documents',
   answer_question: 'Answering questions',
-  write_explanation: 'Writing explanations',
   extract_rule: 'Reading new rules',
 }
 export const jobName = (job: string) => LLM_JOBS[job] ?? job

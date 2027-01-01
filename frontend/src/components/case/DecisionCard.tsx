@@ -2,7 +2,7 @@ import { type FormEvent, useState } from 'react'
 import { References } from '@/components/References'
 import { Badge, Button, Field, inputStyle, Problem } from '@/components/ui'
 import { BANK_NAMES, time } from '@/lib/format'
-import { SIGNAL_GROUPS, VERDICTS } from '@/lib/labels'
+import { decisionTitle, SIGNAL_GROUPS, teachesLaterCases } from '@/lib/labels'
 import { useCorrectDecision } from '@/lib/queries'
 import type { Decision, Signal } from '@/lib/types'
 
@@ -30,14 +30,14 @@ function Signals({ title, signals }: { title: string; signals: Signal[] }) {
   )
 }
 
-function CorrectionForm({ decisionId }: { decisionId: string }) {
+function CorrectionForm({ decision }: { decision: Decision }) {
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
   const correct = useCorrectDecision()
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    correct.mutate({ decisionId, reason })
+    correct.mutate({ decisionId: decision.id, reason })
   }
 
   if (!open) return <Button onClick={() => setOpen(true)}>Mark as wrong</Button>
@@ -45,7 +45,11 @@ function CorrectionForm({ decisionId }: { decisionId: string }) {
     <form onSubmit={submit} className="space-y-3">
       <Field
         label="What is wrong with this decision?"
-        hint="Later cases like this one will use your reason. It does not change this case or any freeze."
+        hint={
+          teachesLaterCases(decision)
+            ? 'The next similar decision at your bank moves by one point and shows your reason. This case and its freezes do not change.'
+            : 'We keep your reason with this decision. This case does not change, and later cases do not learn from it yet.'
+        }
       >
         <textarea
           className={inputStyle}
@@ -69,13 +73,10 @@ function CorrectionForm({ decisionId }: { decisionId: string }) {
 }
 
 export function DecisionCard({ decision }: { decision: Decision }) {
-  const verdict = VERDICTS[decision.verdict]
   return (
     <article className="rounded-md border border-line p-5">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h3 className="text-lg font-bold">
-          {verdict.text}: {decision.subject}
-        </h3>
+        <h3 className="text-lg font-bold">{decisionTitle(decision)}</h3>
         <Badge tone={decision.confidence === 'high' ? 'good' : 'warn'}>{decision.confidence} confidence</Badge>
         <span className="text-quiet">
           {BANK_NAMES[decision.bank]}, {time(decision.at)}
@@ -116,7 +117,7 @@ export function DecisionCard({ decision }: { decision: Decision }) {
       )}
       {decision.can_correct && (
         <div className="mt-4">
-          <CorrectionForm decisionId={decision.id} />
+          <CorrectionForm decision={decision} />
         </div>
       )}
     </article>
