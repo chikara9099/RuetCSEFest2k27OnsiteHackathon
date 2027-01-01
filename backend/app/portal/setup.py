@@ -13,6 +13,7 @@ from app.db.session import get_engine, new_session
 from app.db.tables import BankAccess, User
 from app.portal.auth import hash_password
 
+ADMIN_NAME = "CiverBank admin"
 BANK_NAMES = {
     Bank.BCB: "Byte City Bank",
     Bank.DOEL: "Doel Wallet",
@@ -34,10 +35,11 @@ async def set_up() -> None:
             return
         user = await session.scalar(select(User).where(User.email == email))
         if user is None:
-            user = User(email=email, name="Golden Hour admin", role="ADMIN", password_hash="")
+            user = User(email=email, name=ADMIN_NAME, role="ADMIN", password_hash="")
             session.add(user)
         elif user.role != "ADMIN":
             raise SystemExit("ADMIN_EMAIL belongs to a bank officer. Choose another one.")
+        user.name = ADMIN_NAME
         user.password_hash = await hash_password(password)
 
 

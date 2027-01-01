@@ -1,4 +1,4 @@
-# Golden Hour: team plan
+# CiverBank: team plan
 
 Written at 10:20 AM, 1 January 2027. Submission closes at 4:00 PM, so about 4 hours 10 minutes of build time are left (until 1:00 PM, then 2:30 to 4:00 PM).
 

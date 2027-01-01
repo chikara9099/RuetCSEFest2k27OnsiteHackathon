@@ -9,7 +9,7 @@ export function EntryPage({ title, children }: { title: string; children: ReactN
   return (
     <div className="grid min-h-dvh md:grid-cols-2">
       <div className="flex flex-col justify-end bg-navy p-8 text-white md:p-12">
-        <p className="text-4xl leading-tight font-bold md:text-5xl">Golden Hour</p>
+        <p className="text-4xl leading-tight font-bold md:text-5xl">CiverBank</p>
         <p className="mt-4 max-w-md text-lg text-white/85">
           Stolen money moves between banks in minutes. This service follows it, asks the right bank to hold it, and shows you why.
         </p>

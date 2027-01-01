@@ -12,7 +12,7 @@ from app.portal.routes import router as portal_router
 set_up_logs()
 
 # No redirects: for the city, a redirect does not count as an answer.
-app = FastAPI(title="Golden Hour", redirect_slashes=False)
+app = FastAPI(title="CiverBank", redirect_slashes=False)
 app.include_router(events_router)
 app.include_router(portal_router, prefix="/api")
 

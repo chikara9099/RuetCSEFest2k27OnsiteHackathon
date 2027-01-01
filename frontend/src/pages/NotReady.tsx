@@ -8,7 +8,7 @@ export function NotReady({ error, onRetry }: { error: Error; onRetry: () => void
   const health = useHealth(true).data
   return (
     <main className="mx-auto max-w-xl space-y-4 p-8">
-      <h1 className="text-3xl font-bold">Golden Hour</h1>
+      <h1 className="text-3xl font-bold">CiverBank</h1>
       {health && routeIsMissing ? (
         <p>The service is running, but its portal is not connected yet. Nobody can sign in until it is.</p>
       ) : health ? (

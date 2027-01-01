@@ -72,7 +72,7 @@ export function Shell({ me }: { me: Me }) {
       <aside className="bg-navy text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col">
         <div className="flex items-center justify-between gap-4 px-5 pt-5">
           <div className="min-w-0">
-            <p className="text-xl font-bold">Golden Hour</p>
+            <p className="text-xl font-bold">CiverBank</p>
             <p className="truncate text-white/75">{me.bank ? BANK_NAMES[me.bank] : 'Admin panel'}</p>
           </div>
           <button type="button" onClick={() => signOut.mutate(undefined)} className="min-h-10 underline lg:hidden">

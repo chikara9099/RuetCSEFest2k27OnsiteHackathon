@@ -1,4 +1,4 @@
-# Golden Hour
+# CiverBank
 
 A service that reads bank customers' messages, follows stolen money across Byte City's banks, asks the right bank to hold it, and shows an officer why.
 

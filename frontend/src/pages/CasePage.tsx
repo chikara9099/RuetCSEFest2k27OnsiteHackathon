@@ -61,7 +61,7 @@ function CaseBody({ detail }: { detail: CaseDetail }) {
   return (
     <>
       <header>
-        <title>{`Case ${caseName(detail)} | Golden Hour`}</title>
+        <title>{`Case ${caseName(detail)} | CiverBank`}</title>
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-3xl font-bold">Case {caseName(detail)}</h1>
           <CaseLabels row={detail} />

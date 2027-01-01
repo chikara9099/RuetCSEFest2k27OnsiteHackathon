@@ -32,7 +32,7 @@ const officer = (bank: BankId, email: string): SampleUser => ({
 
 const FIRST_STATE: State = {
   users: [
-    { id: 'user-admin', name: 'Golden Hour admin', email: 'admin@sample.test', role: 'ADMIN', bank: null, password: PASSWORD },
+    { id: 'user-admin', name: 'CiverBank admin', email: 'admin@sample.test', role: 'ADMIN', bank: null, password: PASSWORD },
     officer('BCB', 'bcb@sample.test'),
     officer('NEON', 'neon@sample.test'),
     officer('DOEL', 'doel@sample.test'),

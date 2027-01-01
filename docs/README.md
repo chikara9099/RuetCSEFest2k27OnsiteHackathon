@@ -1,6 +1,6 @@
-# How Golden Hour works
+# How CiverBank works
 
-Golden Hour reads a bank customer's message, follows the stolen money across banks, and asks the right bank to hold it under that bank's own rule. Then it shows an officer exactly why.
+CiverBank reads a bank customer's message, follows the stolen money across banks, and asks the right bank to hold it under that bank's own rule. Then it shows an officer exactly why.
 
 **The main idea:** AI reads messages and weighs close calls. Ordinary code follows the money, checks the bank's rule and sends the request. **An AI answer alone can never freeze an account.**
 

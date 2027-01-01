@@ -51,7 +51,7 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 export function PageTitle({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <header className="mb-6">
-      <title>{`${title} | Golden Hour`}</title>
+      <title>{`${title} | CiverBank`}</title>
       <h1 className="text-3xl leading-tight font-bold">{title}</h1>
       {children && <p className="mt-1 max-w-2xl text-quiet">{children}</p>}
     </header>
