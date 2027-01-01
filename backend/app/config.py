@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     brain: Literal["fake", "real"] = "fake"
     database_url: str = "postgresql+asyncpg://golden:change-me@127.0.0.1:5435/golden"
     commit_sha: str = "dev"
+    admin_email: str = ""  # the portal's first admin, made by app.portal.setup
+    admin_password: SecretStr = SecretStr("")
 
 
 @lru_cache

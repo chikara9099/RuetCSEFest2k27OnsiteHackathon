@@ -96,7 +96,7 @@ async def _new_message(session: AsyncSession, run: Run, event: MessageReceived) 
     await save_files(session, case, event.attachments, event.at, event.id)
     record_step(
         session, case.id, StepKind.MESSAGE, f"A customer of {event.bank} wrote", at=event.at, result=event.text,
-        evidence=[event.transfer_ref] if event.transfer_ref else [], has_caller_words=True,
+        evidence=[event.transfer_ref] if event.transfer_ref else [], has_caller_words=True, bank=event.bank.value,
     )  # fmt: skip
     return case.id
 
@@ -187,7 +187,7 @@ async def _rule_change(session: AsyncSession, run: Run, event: RuleChange) -> se
         record_step(
             session, freeze.case_id, StepKind.RULE, f"{event.bank} changed its rule, so the freeze must be confirmed",
             at=event.at, reason=f"{event.document['id']} now applies.", documents=[str(event.document["id"])],
-            account_id=freeze.account_id,
+            account_id=freeze.account_id, bank=event.bank.value,
         )  # fmt: skip
     open_cases = select(Case.id).where(Case.run_id == run.id, Case.status == "OPEN")
     return touched | set(await session.scalars(open_cases))

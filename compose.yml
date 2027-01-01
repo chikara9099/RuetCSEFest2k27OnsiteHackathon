@@ -25,10 +25,16 @@ services:
       retries: 30
     restart: unless-stopped
 
-  create-tables:
+  create-tables:  # also makes the five banks and the admin of the portal
     <<: *backend
-    command: ["python", "-m", "app.db.create_tables"]
+    command: ["sh", "-c", "python -m app.db.create_tables && python -m app.portal.setup"]
     depends_on: {db: {condition: service_healthy}}
+
+  load-library:  # the 97 documents. Nothing waits for it, so a city that is down can't stop us from starting
+    <<: *backend
+    command: ["python", "-m", "app.answers.load_library", "--if-missing"]
+    depends_on: {create-tables: {condition: service_completed_successfully}}
+    restart: on-failure:20
 
   api:
     <<: *backend

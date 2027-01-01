@@ -5,7 +5,6 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import select
 
-from app.contracts.city import Bank
 from app.db.session import get_engine, new_session
 from app.db.steps import StepKind, record_step
 from app.db.tables import (
@@ -19,14 +18,8 @@ from app.db.tables import (
     MoneyNodeRow,
     Run,
 )
+from app.portal.setup import BANK_NAMES
 
-BANK_NAMES = {
-    Bank.BCB: "Byte City Bank",
-    Bank.DOEL: "Doel Wallet",
-    Bank.NEON: "Neon Bank",
-    Bank.OHB: "Old Harbour Bank",
-    Bank.SKY: "Skyline Bank",
-}
 START = datetime.fromisoformat("2027-01-01T23:00:00+06:00")
 
 

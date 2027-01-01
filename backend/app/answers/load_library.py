@@ -1,5 +1,6 @@
 """Loads the bank documents and the rule cards: `python -m app.answers.load_library`. Safe to run again."""
 
+import argparse
 import asyncio
 from collections.abc import Sequence
 from datetime import date
@@ -8,7 +9,7 @@ from pathlib import Path
 import httpx
 import pypdfium2
 from pydantic import BaseModel
-from sqlalchemy import delete
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.answers.rule_cards import Rule, missing_quotes, read_rules
@@ -113,6 +114,14 @@ async def save_library(session: AsyncSession, documents: Sequence[Document], rul
     )
 
 
+async def is_loaded() -> bool:
+    """The library is saved whole or not at all, and it never changes."""
+    async with new_session() as session:
+        found = bool(await session.scalar(select(func.count()).select_from(Document)))
+    await get_engine().dispose()
+    return found
+
+
 async def load_library() -> None:
     settings = get_settings()
     rules = read_rules(KNOWLEDGE / "rules")
@@ -127,5 +136,14 @@ async def load_library() -> None:
     print(f"Saved {len(documents)} documents and {len(rules)} rule cards.")
 
 
+async def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--if-missing", action="store_true", help="do nothing if the documents are already there")
+    if parser.parse_args().if_missing and await is_loaded():
+        print("The documents are already there.")
+        return
+    await load_library()
+
+
 if __name__ == "__main__":
-    asyncio.run(load_library())
+    asyncio.run(main())

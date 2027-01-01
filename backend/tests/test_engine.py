@@ -4,60 +4,26 @@ To run parts side by side, give each its own TEST_DATABASE name.
 """
 
 import asyncio
-import os
-from collections.abc import AsyncIterator, Callable
+from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 from uuid import uuid5
 
 import httpx
 import pytest
-from sqlalchemy import func, make_url, select, text
-from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy import func, select
 
 from app.brain.fake import assess as believe_everyone
 from app.city import clock, inbox
 from app.city.client import CityClient
 from app.city.inbox import add_event, find_run
-from app.config import Settings, get_settings
 from app.contracts.brain import Assess, Assessment, CaseView, HoldMoney, Reply
 from app.contracts.city import Bank, city_event
 from app.db import session as db
-from app.db.tables import Action, Base, Case, Event, FreezeRow, Run, Step
+from app.db.tables import Action, Case, Event, FreezeRow, Run, Step
 from app.engine import happenings
 from app.engine.loop import RunLoop
 from tests.fake_city import START, FakeCity
-
-TEST_DATABASE = os.environ.get("TEST_DATABASE", "golden_test")
-
-
-@pytest.fixture
-async def database(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]:
-    """A separate database, so that a test can never touch real records."""
-    url = make_url(Settings().database_url)
-    admin = create_async_engine(url, isolation_level="AUTOCOMMIT")
-    try:
-        async with admin.connect() as connection:
-            if not await connection.scalar(
-                text("SELECT 1 FROM pg_database WHERE datname = :name"), {"name": TEST_DATABASE}
-            ):
-                await connection.execute(text(f'CREATE DATABASE "{TEST_DATABASE}"'))
-    except (OSError, SQLAlchemyError) as problem:
-        pytest.skip(f"no database: {type(problem).__name__}")
-    finally:
-        await admin.dispose()
-    test_url = url.set(database=TEST_DATABASE).render_as_string(hide_password=False)
-    monkeypatch.setenv("DATABASE_URL", test_url)
-    get_settings.cache_clear()
-    db.get_engine.cache_clear()
-    async with db.get_engine().begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
-        tables = ", ".join(f'"{table.name}"' for table in Base.metadata.sorted_tables)
-        await connection.execute(text(f"TRUNCATE {tables}"))
-    yield
-    await db.get_engine().dispose()
-    db.get_engine.cache_clear()
 
 
 class Night:

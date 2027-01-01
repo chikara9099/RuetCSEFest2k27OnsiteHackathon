@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.contracts.brain import Assessment, MoneyMap, MoneyState
+from app.contracts.city import bank_of
 from app.db.steps import StepKind, record_step
 from app.db.tables import CaseLink, DecisionRow, MoneyEdgeRow, MoneyNodeRow, Step
 from app.engine.case_file import CaseFile
@@ -40,7 +41,7 @@ async def save_opinion(session: AsyncSession, file: CaseFile, opinion: Assessmen
                 session, case_id, StepKind.DECISION, VERDICTS[decision.verdict], at=now, reason=decision.reason,
                 result="" if decision.score is None else f"Score {decision.score}", documents=decision.documents,
                 evidence=decision.evidence, decision_id=decision.id,
-                account_id=decision.subject if decision.subject[:3] in {"BC-", "DW-", "NB-", "OH-", "SK-"} else None,
+                account_id=decision.subject if bank_of(decision.subject) else None, bank=decision.bank.value,
             )  # fmt: skip
     await _save_money_map(session, case_id, opinion.money_map)
     for other, account in opinion.linked_cases.items():

@@ -137,7 +137,8 @@ class Step(HasId, Base):
     reason: Mapped[str] = mapped_column(default="")
     result: Mapped[str] = mapped_column(default="")
     failed: Mapped[bool] = mapped_column(default=False)
-    account_id: Mapped[str | None]  # lets view_case decide which bank may see it
+    account_id: Mapped[str | None]
+    bank: Mapped[str | None]  # whose account, customer or failure it is about. view_case decides by it
     has_caller_words: Mapped[bool] = mapped_column(default=False)
     documents: Mapped[list[str]] = mapped_column(default=list)
     evidence: Mapped[list[str]] = mapped_column(default=list)
