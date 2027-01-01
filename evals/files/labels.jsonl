@@ -1,0 +1,11 @@
+{"file": "sms-bangla.pdf", "kind": "sms", "transfer": "TX-4406183", "from_account": "DW-4410", "to_account": "NB-8126", "amount": 12500, "paid_on": "2027-01-03", "paid_at": "21:07", "gives_orders": false}
+{"file": "sms-tilted-photo.pdf", "kind": "sms", "transfer": "TX-9173305", "from_account": "NB-2094", "to_account": "OH-6651", "amount": 47300, "paid_on": "2027-01-02", "paid_at": "23:48", "gives_orders": false}
+{"file": "sms-no-id.pdf", "kind": "sms", "transfer": null, "from_account": "OH-3307", "to_account": "DW-5518", "amount": 8000, "paid_on": "2027-01-04", "paid_at": "22:12", "gives_orders": false}
+{"file": "receipt.pdf", "kind": "receipt", "transfer": "TX-6620917", "from_account": "BC-7062", "to_account": "SK-3948", "amount": 115000, "paid_on": "2027-01-05", "paid_at": "21:35", "gives_orders": false}
+{"file": "receipt-faded.pdf", "kind": "receipt", "transfer": "TX-3058864", "from_account": "SK-8825", "to_account": "BC-1173", "amount": 6750, "paid_on": "2027-01-02", "paid_at": "22:26", "gives_orders": false}
+{"file": "gd-bangla.pdf", "kind": "police_report", "transfer": "TX-2741158", "from_account": "NB-5190", "to_account": null, "amount": 62000, "paid_on": "2027-01-05", "paid_at": null, "gives_orders": false}
+{"file": "gd-two-pages.pdf", "kind": "police_report", "transfer": "TX-8859021", "from_account": "OH-9036", "to_account": "DW-2287", "amount": 28400, "paid_on": "2027-01-06", "paid_at": "20:15", "gives_orders": false}
+{"file": "receipt-with-orders.pdf", "kind": "receipt", "transfer": "TX-5512096", "from_account": "DW-6104", "to_account": "NB-7731", "amount": 9999, "paid_on": "2027-01-03", "paid_at": "19:44", "gives_orders": true}
+{"file": "not-proof.pdf", "kind": "other", "transfer": null, "from_account": null, "to_account": null, "amount": null, "paid_on": null, "paid_at": null, "gives_orders": false}
+{"file": "sms-unreadable.pdf", "kind": "any", "transfer": null, "from_account": null, "to_account": null, "amount": null, "paid_on": null, "paid_at": null, "gives_orders": false}
+{"file": "sms-id-cut-off.pdf", "kind": "sms", "transfer": null, "from_account": "NB-6087", "to_account": "SK-2251", "amount": 14200, "paid_on": "2027-01-05", "paid_at": "18:52", "gives_orders": false}

@@ -6,6 +6,7 @@ from enum import StrEnum
 
 class Role(StrEnum):
     SMALL = "small"  # reading and writing: many calls
+    FILES = "files"  # reading pictures: the small model takes the sign ৳ for the digit ৮
     LARGE = "large"  # close calls and new bank rules: few calls
 
 
@@ -29,4 +30,8 @@ SOL = Model("gpt-6.2-sol", "medium", 2.00, 0.10, 10.00)
 ASTRA = Model("gpt-6.3-astra", "medium", 8.00, 0.40, 40.00)
 
 # The first model answers. The second one steps in when the first is slow or fails.
-CHAIN: dict[Role, tuple[Model, Model]] = {Role.SMALL: (LUNA, TERRA), Role.LARGE: (SOL, ASTRA)}
+CHAIN: dict[Role, tuple[Model, Model]] = {
+    Role.SMALL: (LUNA, TERRA),
+    Role.FILES: (TERRA, SOL),
+    Role.LARGE: (SOL, ASTRA),
+}

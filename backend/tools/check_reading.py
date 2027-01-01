@@ -47,7 +47,7 @@ async def check(name: str, file: str, show: bool) -> str:
                 lines.append(f"    {field}: wanted {want}, got {got} | {case['text'][:75]}")
     perfect = len(cases) - len({line.split("| ")[1] for line in lines})
     times = sorted(c.milliseconds / 1000 for c in store.calls)
-    cost = sum(c.cost_usd for c in store.calls)
+    cost = sum(c.cost_usd or 0 for c in store.calls)
     failed = sum(not r.by_ai for r in readings)
     head = f"{name:22} perfect {perfect}/{len(cases)}  wrong {dict(wrong)}  no answer {failed}"
     speed = f"  time: middle {median(times):.1f}s, slowest {times[-1]:.1f}s"

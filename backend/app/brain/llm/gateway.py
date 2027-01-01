@@ -28,9 +28,18 @@ class Gateway:
     chain: dict[Role, tuple[Model, Model]] = field(default_factory=lambda: CHAIN)
 
     async def ask[T: BaseModel](
-        self, role: Role, job: str, version: str, system: str, user: str, answer: type[T], case_id: UUID | None = None
+        self,
+        role: Role,
+        job: str,
+        version: str,
+        system: str,
+        user: str,
+        answer: type[T],
+        case_id: UUID | None = None,
+        images: tuple[bytes, ...] = (),
     ) -> T:
-        key = sha256("\0".join((job, version, system, user)).encode()).hexdigest()
+        pictures = [sha256(image).hexdigest() for image in images]
+        key = sha256("\0".join((job, version, system, user, *pictures)).encode()).hexdigest()
         if saved := await self.store.find(key):
             return answer.model_validate(saved)
 
@@ -38,7 +47,7 @@ class Gateway:
             started = monotonic()
             record = LlmCall(case_id=case_id, job=job, model=model.name, prompt_version=version, input_hash=key)
             try:
-                raw = await self.call(model, system, user, answer)
+                raw = await self.call(model, system, user, answer, images)
                 record.input_tokens, record.cached_tokens = raw.input_tokens, raw.cached_tokens
                 record.output_tokens = raw.output_tokens
                 record.cost_usd = model.cost(raw.input_tokens, raw.cached_tokens, raw.output_tokens)
