@@ -191,7 +191,7 @@ Code works out the outcome from the amounts, never the LLM: `RECOVERED` if all i
 - **Start** at the reported transfer. If there is none, find it by amount, time or payee in the caller's own transfers, or in the file they sent.
 - **Check the total.** If the caller says 60,000 and the transfer is 20,000, look for other payments to new payees that night.
 - **Follow forward.** Money that leaves after the stolen money arrived carries it, up to the stolen amount. Small payments (under 3,000 Tk) to people the account already knew are skipped.
-- **Stop** at cash (lost), at an honest shop (never frozen, CN-03 §3), or where an unconnected bank hides the next account.
+- **Stop** at cash (lost) and at an honest shop (never frozen, CN-03 §3). An unconnected bank hides the next account in its list, but looking up the transfer by its id still shows it **[tested]**.
 - **Hold** only the stolen money still there, never the whole balance.
 
 A rule we test with thousands of random cases: held + lost + spent is never more than what was stolen.
@@ -662,7 +662,7 @@ Two marks each. All four come almost free from this design.
 ### Limits we admit
 
 - When stolen and honest money mix in one account, no method can tell the notes apart. We assume the first money out after the arrival is the stolen money, and we say so in the case.
-- At an unconnected bank we can't see the next account, so the trail can end there.
+- At an unconnected bank we can't see owners, phones or balances, so we judge its accounts with fewer signs.
 - The points were set by hand from bank documents and tuned on 12 local cases, so a new trick may need new points.
 - All our models come from one company. If OpenAI is down, we fall back to plain rules, which read simple messages but not scans.
 - One server is one point of failure. The city keeps every event, so we catch up, but minutes are lost.
