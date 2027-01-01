@@ -1,24 +1,16 @@
 #!/usr/bin/env bash
-# Run on the server, inside the repository: ./infra/deploy.sh
-# CI sets DEPLOY_SHA to deploy the commit that passed its checks.
+# Run on the server after syncing the release files.
+# CI sets DEPLOY_SHA to the commit that passed its checks.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 test -f .env || { echo 'Missing .env on the server' >&2; exit 1; }
-test "$(git branch --show-current)" = main || { echo 'Deploy from the main branch' >&2; exit 1; }
-test -z "$(git status --porcelain --untracked-files=no)" || { echo 'Tracked files have local changes' >&2; exit 1; }
-
-git fetch origin main
-if [ -n "${DEPLOY_SHA:-}" ]; then
-  git cat-file -e "${DEPLOY_SHA}^{commit}"
-  git merge-base --is-ancestor "$DEPLOY_SHA" origin/main || { echo 'Deploy commit is not on origin/main' >&2; exit 1; }
-  git merge-base --is-ancestor HEAD "$DEPLOY_SHA" || { echo 'Server is ahead of the requested commit' >&2; exit 1; }
-  git merge --ff-only "$DEPLOY_SHA"
-else
-  git merge --ff-only origin/main
+if [ -z "${DEPLOY_SHA:-}" ] && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  DEPLOY_SHA="$(git rev-parse HEAD)"
 fi
+[[ "${DEPLOY_SHA:-}" =~ ^[0-9a-f]{40}$ ]] || { echo 'Set DEPLOY_SHA to the full checked commit hash' >&2; exit 1; }
 
-export COMMIT_SHA="$(git rev-parse --short=12 HEAD)"
+export COMMIT_SHA="${DEPLOY_SHA:0:12}"
 export COMPOSE_PARALLEL_LIMIT="${COMPOSE_PARALLEL_LIMIT:-1}"
 docker compose --profile web up -d --build
 web_port="$(docker compose --profile web port web 80)"

@@ -55,6 +55,7 @@ jobs:
       VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
       VPS_PATH: ${{ vars.VPS_PATH }}
     steps:
+      - uses: actions/checkout@v4
       - name: Deploy checked commit over SSH
         shell: bash
         run: |
@@ -64,10 +65,14 @@ jobs:
           : "${VPS_SSH_KEY:?Set VPS_SSH_KEY secret}"
           : "${VPS_KNOWN_HOSTS:?Set VPS_KNOWN_HOSTS secret}"
           : "${VPS_PATH:?Set VPS_PATH variable}"
+          [[ "$VPS_PATH" =~ ^/[A-Za-z0-9._/-]+$ ]] || { echo 'VPS_PATH must be an absolute path without spaces'; exit 1; }
           install -m 700 -d ~/.ssh
           printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
           printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+          rsync -az --delete --exclude='/.env' --exclude='/.git/' \
+            -e 'ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes' \
+            ./ "$VPS_USER@$VPS_HOST:$VPS_PATH/"
           remote_command="$(printf 'cd %q && DEPLOY_SHA=%q ./infra/deploy.sh' "$VPS_PATH" "$GITHUB_SHA")"
           ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             -l "$VPS_USER" "$VPS_HOST" "$remote_command"
