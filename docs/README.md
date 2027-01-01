@@ -13,6 +13,8 @@ CiverBank reads a bank customer's message, follows the stolen money across banks
 | [5. When an AI model does not answer](#5-when-an-ai-model-does-not-answer) | What if the AI is slow or down? |
 | [6. Who sees what](#6-who-sees-what) | What may each bank see of a shared case? |
 | [7. Learning from officers](#7-learning-from-officers) | How does a correction change later decisions? |
+| [8. The graph around an account](#8-the-graph-around-an-account) | How are accounts, payments and cases connected? |
+| [9. How we test the AI](#9-how-we-test-the-ai) | How do we know that it helps? |
 
 To try each part yourself, open [CHECKS.md](CHECKS.md). The full reasoning, with every option we turned down, is in [PLAN.md](../PLAN.md).
 
@@ -225,6 +227,75 @@ Feedback can be wrong, by mistake or on purpose, so code sets limits:
 - **Visible.** A decision that used a correction shows it, with the officer's reason.
 
 It learns from mistakes only, because officers can't yet mark a decision as right. It changes what our signs are worth, but it never finds a new sign.
+
+---
+
+## 8. The graph around an account
+
+Our records already form a graph: accounts are the points, and payments are the arrows.
+
+```mermaid
+erDiagram
+    CASE ||--|{ MESSAGE : "starts with"
+    CASE ||--o{ DECISION : "explains"
+    CASE ||--o{ FREEZE : "asks for"
+    CASE }o--o{ CASE : "linked by a shared account"
+    ACCOUNT ||--o{ PAYMENT : "sends or receives"
+    PAYMENT }o--o{ CASE : "reported, or on the path"
+    FREEZE }o--|| ACCOUNT : "locks an amount in"
+    DECISION }o--|| BANK : "follows a rule of"
+    ACCOUNT }o--|| BANK : "belongs to"
+```
+
+Code follows the arrows, because following money must be exact. For a close call, the second look also sees what the accounts one step away did with the stolen money.
+
+```mermaid
+flowchart LR
+    V["Victim"] -->|stolen money| A["The account<br/>we must judge"]
+    A --> C["Neighbour"]
+    S["3 strangers"] -->|first payments tonight| C
+    C -->|3 minutes later| Cash["Cash"]
+    F["Regular contact"] <-->|"similar sums in earlier months"| A
+    F -.->|"left out: what it does next<br/>says nothing about this account"| X["Cash"]
+```
+
+- **It gives no points of its own.** It only informs the second look, which moves a score by 2 points at most.
+- **The AI sees "person 3", never an account number.**
+- **Regular contacts are left out.** In our first version, a brother who took cash made an honest person look like a criminal. Tiny payments sent in advance don't make a contact regular.
+- **No graph database.** We look only a few steps along the money, which PostgreSQL does well. A second database would be one more thing that can fail.
+
+The code is in [`trace.py`](../backend/app/brain/trace.py) and [`neighbours.py`](../backend/app/brain/neighbours.py).
+
+---
+
+## 9. How we test the AI
+
+Officers' feedback comes late and can be wrong, so it is not our only test. What teaches the system must not also test it.
+
+```mermaid
+flowchart LR
+    Cases["Invented cases<br/>with a known answer"] --> Ask
+    Attacks["Attacks: lies, orders in memos,<br/>false lessons"] --> Ask
+    Ask["Ask several times,<br/>with and without the new part"] --> Count["Count honest people held<br/>and criminals missed"]
+    Count --> Keep{"Fewer missed, and<br/>no more honest people held?"}
+    Keep -->|yes| Use["Keep it"]
+    Keep -->|no| Fix["Fix it, then test on new cases"]
+    Fix --> Ask
+```
+
+| What we compared, on close calls that we invented | Honest people held | Criminal accounts missed |
+|---|---|---|
+| Second look **without** the graph | 4 of 30 | 18 of 18 |
+| Second look **with** the graph | 1 of 30 | 1 of 18 |
+
+We wrote these scenes so that the neighbours matter, so the gain in real life will be smaller.
+
+| Six kinds of theft, after false corrections | Limits on | Limits off |
+|---|---|---|
+| One dishonest officer, 10 corrections for each kind | 5 held, 1 close call | **0 held** |
+| Five dishonest officers | 5 held, 1 close call | 0 held, 1 close call |
+
+To repeat them, run `uv run python -m tools.check_graph` and `uv run python -m tools.check_learning` in `backend`. Both use the OpenAI key from `.env`, and each costs less than one dollar.
 
 ---
 
