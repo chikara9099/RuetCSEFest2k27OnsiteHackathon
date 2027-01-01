@@ -9,6 +9,7 @@ import type {
   Costs,
   DocumentRow,
   Freeze,
+  Health,
   Me,
   Notice,
   NoticeInput,
@@ -34,6 +35,9 @@ async function readMe(): Promise<Me | null> {
   }
 }
 export const useMe = () => useQuery({ queryKey: ['me'], queryFn: readMe })
+/** The only route that works without signing in. It tells a stopped backend from one that is not finished. */
+export const useHealth = (enabled: boolean) =>
+  useQuery({ queryKey: ['health'], queryFn: () => api<Health>('/health'), enabled })
 export const useRuns = () => useQuery({ queryKey: ['runs'], queryFn: () => api<Run[]>('/api/runs') })
 
 export const useCases = (runId?: string) => useRunQuery<CaseRow[]>('cases', '/api/cases', runId)

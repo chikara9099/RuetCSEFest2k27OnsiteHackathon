@@ -16,6 +16,7 @@ import type {
   Step,
   StepKind,
 } from '@/lib/types'
+import documents from '@/lib/mock/documents.json'
 
 const at = (clock: string) => `${clock < '12:00' ? '2027-01-02' : '2027-01-01'}T${clock}:00+06:00`
 const EARLIER = '2027-01-01T22:10:00+06:00'
@@ -74,13 +75,22 @@ function step(clock: string, kind: StepKind, title: string, more: Partial<RawSte
     ...more,
   }
 }
-const signal = (group: SignalGroup, points: number, sentence: string, ...evidence: string[]): Signal => ({
-  name: `${group}_${points > 0 ? 'for' : 'against'}`,
-  group,
-  points,
-  sentence,
-  evidence,
-})
+/** The names, points and sentences come from backend/app/brain/signals.py, so a card looks as it will in a real run. */
+const SIGNS = {
+  story_fits: ['story', 2, 'The caller describes a theft, and the records match.'],
+  story_contradicted: ['story', -2, "The caller's story does not match the records."],
+  unusual_sum: ['size', 2, 'Tonight new payers sent it 3.4 times what it gets in a normal month.'],
+  first_payment: ['network', 1, 'The sender had never paid this account before.'],
+  came_through: ['network', 2, 'The money came through an account that passed it straight on.'],
+  linked_victim: ['network', 3, 'Money of 1 other victim(s) reached this account too.'],
+  paid_before: ['honest', -3, 'The sender paid this account before, in a similar way.'],
+  steady_shop: ['honest', -3, 'It is a business with a steady history, and this payment fits it.'],
+} satisfies Record<string, [SignalGroup, number, string]>
+
+function signal(name: keyof typeof SIGNS, ...evidence: string[]): Signal {
+  const [group, points, sentence] = SIGNS[name]
+  return { name, group, points, sentence, evidence }
+}
 const node = (account: string, bank: BankId | null, state: MoneyState, stolen_amount: number): RawNode => ({
   account,
   bank,
@@ -201,10 +211,10 @@ export const CASES: RawCase[] = [
         reason: 'The stolen money reached this wallet two minutes after the theft, through an account that kept nothing.',
         score: 7,
         signals: [
-          signal('story', 2, 'The caller describes a trick, and the transfer matches the story.', 'TX-9001'),
-          signal('network', 2, 'The money came through an account that passed it straight on.', 'TX-9004'),
-          signal('network', 1, 'This sender had never paid the wallet before.', 'TX-9004'),
-          signal('size', 2, 'The wallet received 5 times a normal month tonight.', 'DW-5530'),
+          signal('story_fits', 'TX-9001'),
+          signal('unusual_sum', 'DW-5530'),
+          signal('first_payment', 'TX-9004'),
+          signal('came_through', 'TX-9004'),
         ],
         documents: ['DW-C11', 'CN-03'],
         evidence: ['TX-9001', 'TX-9004', 'DW-5530'],
@@ -219,13 +229,12 @@ export const CASES: RawCase[] = [
         bank: 'NEON',
         verdict: 'hold',
         reason: 'A stranger sent this account far more than it normally receives, and it is already linked to another victim.',
-        score: 8,
+        score: 9,
         signals: [
-          signal('story', 2, 'The caller describes a trick, and the transfer matches the story.', 'ST-21'),
-          signal('network', 3, 'Another victim tonight paid into the same account.', 'NB-3308'),
-          signal('network', 2, 'The money came through an account that passed it straight on.', 'TX-9005'),
-          signal('size', 2, 'The account received 3 times a normal month tonight.', 'NB-3308'),
-          signal('honest', -1, 'The owner also received a regular stipend this month.', 'TX-8840'),
+          signal('story_fits', 'TX-9001'),
+          signal('unusual_sum', 'NB-3308'),
+          signal('came_through', 'TX-9005'),
+          signal('linked_victim', 'NB-3308'),
         ],
         documents: ['NB-C14', 'CN-03'],
         evidence: ['TX-9001', 'TX-9005', 'ST-21', 'NB-3308'],
@@ -336,9 +345,9 @@ export const CASES: RawCase[] = [
         reason: 'The story matches the records, and cash left minutes after the payment arrived.',
         score: 5,
         signals: [
-          signal('story', 2, 'The caller describes a trick, and the receipt matches the transfer.', 'F-7', 'TX-8990'),
-          signal('size', 2, 'The account received 3 times a normal month tonight.', 'NB-3308'),
-          signal('network', 1, 'This sender had never paid the account before.', 'TX-8990'),
+          signal('story_fits', 'TX-8990'),
+          signal('unusual_sum', 'NB-3308'),
+          signal('first_payment', 'TX-8990'),
         ],
         documents: ['NB-M03', 'CN-03'],
         evidence: ['TX-8990', 'F-7', 'NB-3308'],
@@ -402,12 +411,11 @@ export const CASES: RawCase[] = [
         subject: 'OH-1902',
         bank: 'OHB',
         verdict: 'do_not_hold',
-        reason: 'A close call. Two small signs point to theft, but nothing has left the account and the story is thin.',
-        score: 4,
+        reason: 'A close call. Signs from two groups point to theft, but nothing has left the account and the story gives no detail.',
+        score: 3,
         signals: [
-          signal('story', 1, 'The caller denies the payment, and gives no other detail.', 'MSG-5'),
-          signal('network', 1, 'This sender had never paid the account before.', 'TX-9022'),
-          signal('size', 2, 'The account received 3 times a normal month tonight.', 'OH-1902'),
+          signal('unusual_sum', 'OH-1902'),
+          signal('first_payment', 'TX-9022'),
         ],
         documents: ['OH-M05', 'CN-03'],
         evidence: ['TX-9022', 'OH-1902'],
@@ -427,7 +435,7 @@ export const CASES: RawCase[] = [
       }),
       step('23:19', 'lookup', 'Found the payment, still at Old Harbour Bank', { evidence: ['TX-9022'], bank: 'OHB' }),
       step('23:20', 'decision', 'Do not hold yet, and watch the account', {
-        reason: 'The score is 4, below the limit of 5. An officer’s earlier correction about large single payments was used.',
+        reason: 'The score is 3, below the limit of 5. An officer’s earlier correction about large single payments was used.',
         documents: ['CN-03', 'OH-M05'],
         evidence: ['TX-9022', 'OH-1902'],
         bank: 'OHB',
@@ -478,9 +486,9 @@ export const CASES: RawCase[] = [
         reason: 'A known shop with a steady history. Late or wrong goods are not theft.',
         score: -8,
         signals: [
-          signal('story', -2, 'The story contradicts “a stranger”: the caller paid this shop eleven times.', 'TX-8971'),
-          signal('honest', -3, 'This sender has paid the shop before, in a similar way.', 'TX-8971'),
-          signal('honest', -3, 'The shop has a steady history that this payment fits.', 'DW-2207'),
+          signal('story_contradicted', 'TX-8971'),
+          signal('paid_before', 'TX-8971'),
+          signal('steady_shop', 'DW-2207'),
         ],
         documents: ['CN-03'],
         evidence: ['TX-8971', 'DW-2207'],
@@ -550,11 +558,9 @@ export const CASES: RawCase[] = [
         bank: 'NEON',
         verdict: 'release',
         reason: 'The caller owns the account, and the records agree with where they say the money came from.',
-        score: -6,
+        score: -3,
         signals: [
-          signal('honest', -3, 'The payer has sent 12,000 Tk in each of the last six months.', 'TX-8102'),
-          signal('story', -2, 'The source of money matches the bank’s records.', 'ST-18'),
-          signal('honest', -1, 'The payer is not one of tonight’s victims.', 'TX-8102'),
+          signal('paid_before', 'TX-8102'),
         ],
         documents: ['CN-02', 'NB-M03'],
         evidence: ['NB-1185', 'ST-18', 'TX-8102'],
@@ -661,33 +667,7 @@ export const CASES: RawCase[] = [
   },
 ]
 
-// --- Documents: the real ids, with placeholder text ---------------------------------
+// --- Documents ------------------------------------------------------------------------
 
-function document(id: string, issuer: string, title: string, summary: string, more: Partial<BankDocument> = {}): BankDocument {
-  return {
-    id,
-    issuer,
-    title,
-    summary,
-    issued: '2026-06-01',
-    effective: '2026-07-01',
-    replaces: null,
-    has_pdf: false,
-    text: `${title}\n\nThis is placeholder text. The official wording of ${id} appears here once the library is loaded.\n\n${summary}`,
-    ...more,
-  }
-}
-
-export const DOCUMENTS: BankDocument[] = [
-  document('CN-01', 'CITY', 'Which document applies', 'How to choose between manuals, circulars and notices.'),
-  document('CN-02', 'CITY', 'Checking a caller', 'What to check before sharing details or releasing money.'),
-  document('CN-03', 'CITY', 'Signs of stolen money', 'Signs to weigh together. One sign proves nothing.'),
-  document('BC-M04', 'BCB', 'Freezing and releasing money', 'A transfer trace allows a freeze. Large amounts need approval.'),
-  document('BC-C08', 'BCB', 'Sold accounts', 'Old accounts can be sold, so age alone proves nothing.', { has_pdf: true }),
-  document('DW-M02', 'DOEL', 'Wallet safety manual', 'General rules for wallets. Section 1 is replaced by DW-C11.'),
-  document('DW-C11', 'DOEL', 'Wallet freezes', 'Up to 50,000 Tk in each request, on a transfer trace.', { issued: '2026-11-10', effective: '2026-11-15' }),
-  document('NB-M03', 'NEON', 'Freeze manual', 'Permanent freezes up to 25,000 Tk on a trace, or with a police report.'),
-  document('NB-C14', 'NEON', 'Temporary freezes', 'Above 25,000 Tk: a trace and a statement, then a police report.', { issued: '2026-10-02', effective: '2026-10-10' }),
-  document('OH-M05', 'OHB', 'Requests to hold money', 'A trace and an account check. At night, requests use the night desk.'),
-  document('SK-M01', 'SKY', 'Freeze requests', 'A trace and the customer’s statement.'),
-]
+/** The city's real library, exported with the code of load_library.py. Nothing in it is invented. */
+export const DOCUMENTS = documents as BankDocument[]

@@ -1,6 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Shell } from '@/components/Shell'
-import { Button, Problem } from '@/components/ui'
+import { NotReady } from '@/pages/NotReady'
 import { homeOf } from '@/lib/portal'
 import { useMe } from '@/lib/queries'
 import { Activity } from '@/pages/admin/Activity'
@@ -19,20 +19,7 @@ import { SignIn, SignUp } from '@/pages/SignIn'
 function Pages() {
   const { data: me, error, refetch } = useMe()
 
-  if (me === undefined) {
-    return (
-      <main className="mx-auto max-w-md space-y-4 p-8">
-        {error ? (
-          <>
-            <Problem error={error} />
-            <Button onClick={() => refetch()}>Try again</Button>
-          </>
-        ) : (
-          <p>Loading…</p>
-        )}
-      </main>
-    )
-  }
+  if (me === undefined) return error ? <NotReady error={error} onRetry={refetch} /> : <p className="p-8">Loading…</p>
   if (me === null) {
     return (
       <Routes>

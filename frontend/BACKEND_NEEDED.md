@@ -3,12 +3,15 @@
 The pages are finished and run on a sample backend in the browser (`src/lib/mock`). None of the routes below exist yet: `backend/app/portal/routes.py` is empty, and `view_case` raises `NotImplementedError`.
 
 - **Exact JSON shapes:** [src/lib/types.ts](src/lib/types.ts). Each name in the "Answers" column is a type there.
+- **Real data in the sample:** `src/lib/mock/documents.json` is the city's real library. The signs in the sample cases use the names, points and sentences of `backend/app/brain/signals.py`.
 - **A working example of every route:** [src/lib/mock/server.ts](src/lib/mock/server.ts).
 - **A working example of `view_case`:** [src/lib/mock/view.ts](src/lib/mock/view.ts).
 
 ## What we need from whom
 
 ### A, rayhannn2003 (Engine)
+
+The Engine is on `main` since 12:24. Once it plays a run, check each of these in the database:
 
 | Need | Used for |
 |---|---|
@@ -33,7 +36,10 @@ The pages are finished and run on a sample backend in the browser (`src/lib/mock
 
 ### C, bayazid33 (Portal)
 
-All routes below, sign-in and sessions, `view_case`, loading the 97 documents, and `answer_question` with live notices.
+- All routes below, sign-in and sessions, and `view_case`.
+- **A way to create the first admin.** Nobody can sign up as one, so it needs a command, such as `python -m app.portal.create_admin`.
+- `answer_question` with live notices.
+- Done: the 97 documents load with `python -m app.answers.load_library`. `documents.text` is Markdown, except for PDFs. `documents.summary` is still empty, and the page works without it.
 
 ### All three
 
@@ -45,10 +51,11 @@ Agree on what our own admin may see of a case: see "Decision to confirm" at the 
 |---|---|
 | `npm run dev` | Sample data, with a banner that says so |
 | `VITE_MOCK=0 npm run dev` | The real backend at `127.0.0.1:8000`. In PowerShell: `$env:VITE_MOCK='0'; npm run dev` |
-| `npm run build` | Always the real backend. **Until the routes exist, the deployed portal can only show an error** |
+| `npm run build` | The real backend. Until the routes exist, the page says that it is not connected yet |
+| The deployed site | **Sample data for now**, because `compose.yml` builds it with `VITE_MOCK=1` |
 | `VITE_MOCK=1 npm run build` | Sample data in a build, for a demo only. Never submit this |
 
-When everything works, delete `src/lib/mock`, and remove `usesSampleData` from `src/lib/api.ts` and the places that use it.
+[SAMPLE_DATA.md](SAMPLE_DATA.md) lists every place with sample data, and what to do before we submit.
 
 ## Rules for every route
 

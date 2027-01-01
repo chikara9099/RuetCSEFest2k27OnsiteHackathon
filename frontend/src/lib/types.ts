@@ -1,6 +1,7 @@
 /** What the portal API answers. BACKEND_NEEDED.md describes each route; keep the two in step. */
 
 export type BankId = 'BCB' | 'DOEL' | 'NEON' | 'OHB' | 'SKY'
+export type Health = { status: string; commit: string; brain: 'fake' | 'real' }
 export type Role = 'ADMIN' | 'OFFICER'
 export type BankStatus = 'NOT_SIGNED_UP' | 'WAITING' | 'APPROVED' | 'SUSPENDED'
 

@@ -1,12 +1,14 @@
 import { useState } from 'react'
+import Markdown from 'react-markdown'
 import { Link, useParams } from 'react-router-dom'
+import remarkGfm from 'remark-gfm'
 import { Empty, Field, inputStyle, Loaded, PageTitle } from '@/components/ui'
-import { BANK_NAMES, date } from '@/lib/format'
+import { usesSampleData } from '@/lib/api'
+import { date, issuerName } from '@/lib/format'
 import { usePortal } from '@/lib/portal'
 import { useDocument, useDocuments } from '@/lib/queries'
 import type { BankDocument, DocumentRow } from '@/lib/types'
 
-const issuerName = (issuer: string) => (issuer in BANK_NAMES ? BANK_NAMES[issuer as keyof typeof BANK_NAMES] : issuer)
 const matches = (row: DocumentRow, search: string) =>
   `${row.id} ${row.title} ${row.summary}`.toLowerCase().includes(search.trim().toLowerCase())
 
@@ -55,6 +57,9 @@ export function Documents() {
   )
 }
 
+/** The page already shows the title, and the text begins with it. */
+const withoutTitle = (text: string) => text.replace(/^# .*\n+/, '')
+
 function DocumentBody({ document }: { document: BankDocument }) {
   return (
     <article className="max-w-3xl">
@@ -62,7 +67,7 @@ function DocumentBody({ document }: { document: BankDocument }) {
         {issuerName(document.issuer)}. Issued {date(document.issued)}, in force from {date(document.effective)}.
         {document.replaces && ` Replaces ${document.replaces}.`}
       </PageTitle>
-      {document.has_pdf && (
+      {document.has_pdf && !usesSampleData && (
         <p className="mb-5">
           <a
             href={`/api/documents/${encodeURIComponent(document.id)}/pdf`}
@@ -74,7 +79,14 @@ function DocumentBody({ document }: { document: BankDocument }) {
           </a>
         </p>
       )}
-      <p className="leading-relaxed whitespace-pre-line">{document.text}</p>
+      {document.text.startsWith('#') ? (
+        <div className="document">
+          <Markdown remarkPlugins={[remarkGfm]}>{withoutTitle(document.text)}</Markdown>
+        </div>
+      ) : (
+        // Text copied out of a PDF has line breaks, but no Markdown.
+        <p className="leading-relaxed whitespace-pre-line">{document.text}</p>
+      )}
     </article>
   )
 }

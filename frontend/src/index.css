@@ -28,3 +28,29 @@
     outline-offset: 2px;
   }
 }
+
+/* Bank documents are Markdown, so their elements have no classes of their own. */
+@layer components {
+  .document {
+    @apply space-y-4 leading-relaxed;
+    h2 {
+      @apply pt-4 text-xl font-bold;
+    }
+    h3 {
+      @apply pt-2 text-lg font-bold;
+    }
+    ul {
+      @apply list-disc space-y-1 pl-6;
+    }
+    ol {
+      @apply list-decimal space-y-3 pl-6;
+    }
+    table {
+      @apply block overflow-x-auto;
+    }
+    th,
+    td {
+      @apply border border-line px-3 py-2 text-left;
+    }
+  }
+}

@@ -7,6 +7,10 @@ export const BANK_NAMES: Record<BankId, string> = {
   OHB: 'Old Harbour Bank',
   SKY: 'Skyline Bank',
 }
+/** Who wrote a document. Anyone else has no authority (CN-01), so their full name is shown as it is. */
+export const issuerName = (issuer: string) =>
+  issuer === 'CITY' ? 'City Banking Office' : (BANK_NAMES[issuer as BankId] ?? issuer)
+
 export const BANK_IDS = Object.keys(BANK_NAMES) as BankId[]
 
 /** The city lives on Dhaka time, wherever the reader is. */
