@@ -18,7 +18,7 @@ from app.config import get_settings
 from app.contracts.brain import Assess, ReadRule
 from app.contracts.city import RuleChange, city_event
 from app.db.session import new_session
-from app.db.tables import Case, Event, Run
+from app.db.tables import Case, Event, FreezeRow, Run
 from app.engine.advance import CaseLoop
 from app.engine.happenings import TooEarly, apply_event
 from app.engine.recovery import catch_up, settle_interrupted
@@ -125,9 +125,13 @@ class RunLoop:
                 )
                 change = RuleChange.model_validate(await session.scalar(announced.limit(1)))
                 before = [r for r in await rules_of_run(session, self.run_id) if r.document == document_id]
+                # Its cost belongs to a case with money at that bank, or else to the first case of the run.
+                at_bank = exists().where(FreezeRow.case_id == Case.id, FreezeRow.bank == change.bank.value)
+                cases = select(Case.id).where(Case.run_id == self.run_id).order_by(at_bank.desc(), Case.opened_at)
+                case_id = await session.scalar(cases.limit(1))
             if not (text := change.document.get("body")):
                 return
-            if rules := await read_rule(document_id, text, change.bank, before):
+            if rules := await read_rule(document_id, text, change.bank, before, case_id):
                 async with new_session() as session, session.begin():
                     await use_what_we_read(session, self.run_id, document_id, rules)
                 await self._wake_open_cases()

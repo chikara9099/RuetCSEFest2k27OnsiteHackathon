@@ -8,6 +8,7 @@ import asyncio
 from collections.abc import Sequence
 from dataclasses import replace
 from functools import cache
+from uuid import UUID
 
 from app.answers.answer_question import DatabaseShelf, Shelf, answer_question
 from app.answers.rule_cards import Rule
@@ -34,8 +35,10 @@ async def assess(case: CaseView, city: CityReader) -> Assessment:
     return await assess_with(_gateway(), case, city, DatabaseShelf())
 
 
-async def read_rule(document_id: str, text: str, bank: Bank, before: Sequence[Rule]) -> list[Rule]:
-    return await extract_rule(document_id, text, bank, before, _gateway())
+async def read_rule(
+    document_id: str, text: str, bank: Bank, before: Sequence[Rule], case_id: UUID | None
+) -> list[Rule]:
+    return await extract_rule(document_id, text, bank, before, _gateway(), case_id)
 
 
 async def assess_with(llm: Gateway, case: CaseView, city: CityReader, shelf: Shelf | None = None) -> Assessment:

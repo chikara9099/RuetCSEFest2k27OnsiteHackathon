@@ -24,7 +24,7 @@ VERDICTS = {
 WITHOUT_MONEY = {  # the summary of a case with no money to follow. Like `summarise`, it tells nothing about the caller
     "hold": "A customer reported a theft.",
     "do_not_hold": "A customer reported a theft, but we found no payment to follow.",
-    "release": "A customer asked us to end a freeze, and it was wrong.",
+    "release": "A customer asked us to end a freeze. It was a mistake, so we end it.",
     "keep_frozen": "A customer asked us to end a freeze, but the records do not support it.",
     "answer": "A customer wrote, and a reply was enough.",
     "refuse": "A customer asked for something that we may not do or tell.",

@@ -1,6 +1,8 @@
 # What the portal needs from the backend
 
-The pages are finished and run on a sample backend in the browser (`src/lib/mock`). None of the routes below exist yet: `backend/app/portal/routes.py` is empty, and `view_case` raises `NotImplementedError`.
+**The routes below now exist** in `backend/app/portal`, with tests in `backend/tests/test_portal.py`. This file stays as the description of each route. The sample backend in `src/lib/mock` is still there for `npm run dev`, and can be deleted when nobody needs it.
+
+What differs from the plan below: gap 3 is solved with a `bank` column on `steps`, gap 1 keeps the simple rule (one sign-up for each bank), and the reason of a decision about another bank's customer is hidden in the steps too.
 
 - **Exact JSON shapes:** [src/lib/types.ts](src/lib/types.ts). Each name in the "Answers" column is a type there.
 - **Real data in the sample:** `src/lib/mock/documents.json` is the city's real library. The signs in the sample cases use the names, points and sentences of `backend/app/brain/signals.py`.

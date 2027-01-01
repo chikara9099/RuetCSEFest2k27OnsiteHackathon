@@ -251,9 +251,14 @@ class Assessment(BaseModel):
 
 
 class ReadRule(Protocol):
-    """Turns a bank's new document into rule cards. None if it can't be sure, and then the old cards go on."""
+    """Turns a bank's new document into rule cards. None if it can't be sure, and then the old cards go on.
 
-    async def __call__(self, document_id: str, text: str, bank: Bank, before: Sequence[Rule]) -> list[Rule]: ...
+    `case_id` is a case that the change touches: it carries the cost.
+    """
+
+    async def __call__(
+        self, document_id: str, text: str, bank: Bank, before: Sequence[Rule], case_id: UUID | None
+    ) -> list[Rule]: ...
 
 
 class Assess(Protocol):

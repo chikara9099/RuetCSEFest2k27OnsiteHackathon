@@ -247,7 +247,7 @@ async def test_a_rule_change_confirms_the_freeze_even_after_closing(start_night:
 async def test_a_new_rule_is_read_and_then_used(start_night: Callable[..., Night]) -> None:
     seen: list[tuple[str, int]] = []
 
-    async def read(document_id: str, text: str, bank: Bank, before: Sequence[Rule]) -> list[Rule]:
+    async def read(document_id: str, text: str, bank: Bank, before: Sequence[Rule], case_id: Any) -> list[Rule]:
         seen.append((text, len(before)))
         quotes = [Quote(document=document_id, text=text)]
         return [
