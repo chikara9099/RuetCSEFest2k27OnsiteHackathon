@@ -133,35 +133,72 @@ _WORDS: list[tuple[MessageKind, str]] = [
         r"stolen|stole|scam|fraud|hack|churi|chole ge|gayeb|protarok|kete n|thok|চুরি|প্রতারণা|প্রতারক|চলে গে|গায়েব|ঠক",
     ),
     # After theft: "my money was stolen, freeze that account" is a report
-    (MessageKind.RELEASE_REQUEST, r"freez|frozen|unblock|blocked|atke|atka|ফ্রিজ|আটকে|ব্লক"),
-    (MessageKind.THANKS, r"thank|dhonnobad|ধন্যবাদ|shuvo|happy new year"),
+    (MessageKind.RELEASE_REQUEST, r"freez|frozen|block|atke|atka|ফ্রিজ|আটকে|ব্লক"),
+    (MessageKind.THANKS, r"thank|dhonnobad|ধন্যবাদ|shuvo|happy new year|শুভেচ্ছা"),
     (MessageKind.QUESTION, r"\?|koto|kokhon|when|what|how|কত|কখন|কি\b"),
 ]
 
-_RELATIVE = re.compile(  # "amar wife Karima Begum er account", "ammur account", "my father's wallet"
-    r"\b(?:ammu|abbu|maa?|baba|wife|husband|stri|shami|bon|bhai|chele|meye|mother|father|brother|sister|son|daughter"
-    r"|আম্মু|আব্বু|মা|বাবা|স্ত্রী|স্বামী|বোন|ভাই|ছেলে|মেয়ে)(?:r|er|'s|র|ের)?\s+(?:\S+\s+){0,3}?"
-    r"(?:account|wallet|অ্যাকাউন্ট|ওয়ালেট|হিসাব)",
+_MY = r"amar|amr|my|আমার"
+_FAMILY = (
+    r"ammu|abbu|maa?|baba|wife|husband|stri|shami|bon|bhai|vai|chele|meye|mother|father|brother|sister|son|daughter"
+    r"|আম্মু|আব্বু|মা|বাবা|স্ত্রী|স্বামী|বোন|ভাই|ছেলে|মেয়ে"
+)
+# "amar wife Karima Begum er account", "ammur account", "my father's wallet".
+# But not "bhai amar account": there "brother" is only a polite way to address us.
+_RELATIVE = re.compile(
+    rf"(?<!\w)(?:(?:{_MY})\s+(?:{_FAMILY})(?:r|er|'s|র|ের)?|(?:{_FAMILY})(?:r|er|'s|র|ের))\s+"
+    rf"(?:(?!(?:{_MY})\s)\S+\s+){{0,3}}?(?:account|wallet|অ্যাকাউন্ট|ওয়ালেট|হিসাব)",
+    re.IGNORECASE,
+)
+_TIMES = {
+    2: r"\b(?:dui|du|2)\s?bar\b|\btwice\b|\btwo times\b|(?:দুই|দু|২)\s?বার",
+    3: r"\b(?:tin|3)\s?bar\b|\bthree times\b|(?:তিন|৩)\s?বার",
+}
+
+
+# Most victims never write "stolen". They write that money is gone, was taken, or that they sent it.
+_GONE = re.compile(
+    r"\b(?:gone|took|taken|left my|sent|paid|missing|lost|scammer|nai|nei|gese|gelo|geche|nise|niye|hawa"
+    r"|disi|dilam|diyechi|pathaisi|pathay|pathiye|mittha|fake|nokol)\b"
+    r"|নাই|নেই|গেছে|গেল|নিয়েছে|নিল|পাঠিয়ে|দিয়েছি|দিলাম|মিথ্যা|ভুয়া|নকল",
     re.IGNORECASE,
 )
 
 
+def _kind_without_ai(text: str, has_amount: bool) -> MessageKind:
+    """In doubt, a lost sum is a theft report. That alone holds nothing: the records must still show a theft.
+
+    The other mistake is worse, because after a polite answer nobody looks at the message again.
+    """
+    kind = next((k for k, pattern in _WORDS if re.search(pattern, text, re.IGNORECASE)), MessageKind.OTHER)
+    about_money = has_amount or (kind == MessageKind.OTHER and re.search(r"\b(?:taka|tk|money)\b|টাকা", text, re.I))
+    if kind in (MessageKind.OTHER, MessageKind.QUESTION) and about_money and _GONE.search(text):
+        return MessageKind.THEFT_REPORT
+    return kind
+
+
+def _language_without_ai(text: str) -> Language:
+    if re.search(r"[\u0980-\u09ff]", text):
+        return Language.BANGLA
+    english = re.findall(r"\b(?:the|my|is|was|were|have|has|from|this|that|not|and|are|you|it|for)\b", text.lower())
+    return Language.ENGLISH if len(english) >= 2 else Language.BANGLISH
+
+
 def read_without_ai(text: str) -> Claims:
     """Good enough to start a case when every model is down. It never guesses between two amounts."""
-    kind = next((k for k, pattern in _WORDS if re.search(pattern, text, re.IGNORECASE)), MessageKind.OTHER)
     amounts = set(find_amounts(text))
+    kind = _kind_without_ai(text, bool(amounts))
     theft = kind == MessageKind.THEFT_REPORT
-    bangla = re.search(r"[\u0980-\u09ff]", text)
     return Claims(
         kind=kind,
         loss=Loss.UNCLEAR if theft else Loss.NONE,
         amount_lost=amounts.pop() if theft and len(amounts) == 1 else None,
-        payment_count=None,
+        payment_count=next((n for n, said in _TIMES.items() if theft and re.search(said, text, re.IGNORECASE)), None),
         about_someone_else=bool(_RELATIVE.search(text)),
         owner_name=None,
         accounts=re.findall(r"\b(?:BC|DW|NB|OH|SK)-\d+\b", text, re.IGNORECASE),
         transfers=re.findall(r"\bTX-\d+\b", text, re.IGNORECASE),
         gives_orders=False,
-        language=Language.BANGLA if bangla else Language.BANGLISH,
+        language=_language_without_ai(text),
         summary="Read by simple rules.",
     )

@@ -55,6 +55,7 @@ def gateway(luna: tuple[float, Claims | None], terra: tuple[float, Claims | None
 
 async def test_the_cheap_model_answers_alone_and_its_cost_is_recorded() -> None:
     llm, models = gateway((0, claims()), (0, claims()))
+    llm.patience = llm.deadline = 10  # a busy computer must not look like a slow model
     reading = await read_message(TEXT, llm)
     assert reading.by_ai and not reading.unsure_about
     assert models.asked == [LUNA.name]
@@ -131,3 +132,24 @@ def test_simple_rules_know_reports_releases_and_relatives() -> None:
     assert kind("amar husband Karim Mia er account e koto taka ache?") == (MessageKind.QUESTION, True)
     assert kind("আমার বাবার অ্যাকাউন্ট থেকে টাকা চুরি হয়েছে") == (MessageKind.THEFT_REPORT, True)
     assert kind("amar chele taka pathaisilo, sob churi hoise") == (MessageKind.THEFT_REPORT, False)
+    # "Brother" is a polite way to address us here, and the account is the caller's own
+    assert kind("bhai amar account theke taka churi hoise") == (MessageKind.THEFT_REPORT, False)
+    assert kind("ভাই আমার অ্যাকাউন্ট থেকে টাকা চুরি হয়েছে") == (MessageKind.THEFT_REPORT, False)
+    assert kind("amar bhai er account theke taka churi hoise") == (MessageKind.THEFT_REPORT, True)
+    assert kind("vaier account theke taka churi hoise") == (MessageKind.THEFT_REPORT, True)
+
+
+def test_simple_rules_answer_in_the_callers_language() -> None:
+    def language(text: str) -> Language:
+        return read_without_ai(text).language
+
+    assert language("9,000 has been stolen from my account.") == Language.ENGLISH
+    assert language("amar account theke 9 hajar taka churi hoise") == Language.BANGLISH
+    assert language("আমার টাকা চুরি হয়েছে") == Language.BANGLA
+
+
+def test_simple_rules_count_the_payments() -> None:
+    assert read_without_ai("amar taka dui bar churi hoise").payment_count == 2
+    assert read_without_ai("It was stolen, and twice!").payment_count == 2
+    assert read_without_ai("আমার টাকা দুইবার চুরি হয়েছে").payment_count == 2
+    assert read_without_ai("amar taka churi hoise").payment_count is None

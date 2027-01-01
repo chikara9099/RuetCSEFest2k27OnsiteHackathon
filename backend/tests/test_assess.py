@@ -343,3 +343,9 @@ def test_the_judge_can_not_count_the_story_a_second_time() -> None:
     assert allowed_points(says(2), [size, fits], already_held=False) == 0
     assert allowed_points(says(-2), [size, fits], already_held=False) == -2
     assert allowed_points(says(2), [size, against], already_held=False) == 2
+
+
+def test_the_judge_may_put_right_what_a_correction_lowered() -> None:
+    fits = Signal(name="story_fits", group=SignalGroup.STORY, points=2, sentence="x")
+    lowered = Signal(name="officer_correction", group=SignalGroup.HONEST, points=-1, sentence="x")
+    assert allowed_points(says(2), [fits, lowered], already_held=False) == 1

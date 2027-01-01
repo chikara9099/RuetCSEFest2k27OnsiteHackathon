@@ -155,4 +155,6 @@ def allowed_points(judgement: Judgement, signals: Sequence[Signal], *, already_h
     In our tests, a liar with a fitting story got an honest phone seller frozen that way.
     """
     story = sum(s.points for s in signals if s.group == SignalGroup.STORY and s.points > 0 and s.name != CORRECTION)
-    return max(0 if already_held else -MOST_POINTS, min(MOST_POINTS - story, judgement.points))
+    lowered = -sum(s.points for s in signals if s.name == CORRECTION and s.points < 0)
+    most = min(MOST_POINTS, max(0, MOST_POINTS - story) + lowered)  # it may put right what a correction lowered
+    return max(0 if already_held else -MOST_POINTS, min(most, judgement.points))

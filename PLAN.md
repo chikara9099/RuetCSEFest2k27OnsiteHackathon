@@ -315,8 +315,10 @@ Rules become **rule cards**: small typed records that a person has checked again
 
 1. Withdraw the old card, for this run only.
 2. At once, use the new document's id with all the evidence we hold. We usually have the statement already, because we always ask for it.
-3. The LLM reads the new document into a card. Code checks that every quote really appears in the text.
+3. Meanwhile the large LLM reads the new document into cards (`backend/app/brain/extract_rule.py`). Code uses them only if every quote, limit and time is in the document. One wrong card and we drop the whole reading. A card we read replaces our first guess for that action, and the guess stays for the rest.
 4. Every freeze in `freezes_under_review` gets a confirm goal. A confirm takes 3 city minutes.
+
+**Measured [tested]:** 9 of 9 bank documents that we wrote ourselves were read correctly (`backend/tools/check_rules.py`), in English and Bangla, one with a planted instruction. The real Engine also read the circular in test-6 correctly, and the bank accepted our confirm. It takes about 4 seconds and $0.004 for each document. We read only documents that come as text. For a PDF we stay with the guess.
 
 ### Documents are our first belief, the API is the truth
 
@@ -357,7 +359,9 @@ We use the **OpenAI API only**, through the official `openai` package. Prices ar
 | Files | `gpt-6.1-terra`, effort `low` | `gpt-6.2-sol`, effort `medium` |
 | Large | `gpt-6.2-sol` ($2 in, $10 out), effort `medium` | `gpt-6.3-astra` ($8 in, $40 out), effort `medium` |
 
-These are candidates, not a verdict. When the key arrives, B runs 20 of our own messages and 2 scans through them and keeps the cheapest model that reads Banglish correctly. We start the large role with Sol, because it costs a quarter of Astra, and switch only if Astra judges our close calls clearly better.
+We chose each first model by measuring it on examples of our own, and took the cheapest one that was good enough. In one comparison run, Astra judged our close calls no better than Sol, at about four times the price, so it is only the backup.
+
+**Without any AI [tested]:** simple rules recognised the kind of 12 out of 14 new messages that we had not used for writing the rules. With the AI switched off, all 12 single cases still had the right outcome. Scans wait until the AI is back. In doubt, a message about a lost sum counts as a theft report. That alone holds nothing, because the records must still show a theft.
 
 How we call it:
 
@@ -650,7 +654,7 @@ Two marks each. All four come almost free from this design.
 |---|---|---|
 | **Linked cases** | When two cases trace money to the same account, store a link. It also adds 3 points to that account's score | Open a case and see "Linked to K-3 through this account" |
 | **Money map** | React Flow draws the stored path, grouped by bank. Held is green, cashed is red, still free is amber | Open the map tab of any theft case |
-| **Officer corrections** | The officer says what was wrong and why. Later cases at that bank with similar signs show the correction and shift by 1 point at most, so one bad correction can't switch off the protection | Correct a decision, play a similar case, and see "Used officer correction" |
+| **Officer corrections** | The officer says what was wrong and why. Later cases at that bank with similar signs show the correction and shift by 1 point at most, so one bad correction can't switch off the protection. "Similar" means the same bank and at least 50% of the signs in common (`backend/app/brain/corrections.py`) | Correct a decision, play a similar case, and see "Used officer correction" |
 | **Private logs** | Logs hold ids only, never message text. A filter masks anything shaped like a phone number, including Bangla digits. A test searches the logs after a full run | Search the logs for `01` numbers |
 
 ---

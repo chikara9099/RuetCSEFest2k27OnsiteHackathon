@@ -45,6 +45,7 @@ DOCUMENTS = {  # where each sign comes from
     "steady_shop": ("CN-03",),
     "semester_fee": ("NB-C16",),
     "second_look": (),
+    "officer_correction": (),
 }
 
 

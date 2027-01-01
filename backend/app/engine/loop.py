@@ -16,7 +16,7 @@ from app.city.client import CityClient
 from app.city.clock import city_now, real_now
 from app.config import get_settings
 from app.contracts.brain import Assess, ReadRule
-from app.contracts.city import RuleChange, city_event
+from app.contracts.city import FreezeStatus, RuleChange, city_event
 from app.db.session import new_session
 from app.db.tables import Case, Event, FreezeRow, Run
 from app.engine.advance import CaseLoop
@@ -135,9 +135,19 @@ class RunLoop:
                 async with new_session() as session, session.begin():
                     await use_what_we_read(session, self.run_id, document_id, rules)
                 await self._wake_open_cases()
+                await self._wake_cases_under_review()
             log.info("read a new rule", document=document_id, cards=len(rules))
         except Exception:
             log.exception("could not read a new rule", document=document_id)
+
+    async def _wake_cases_under_review(self) -> None:
+        """A closed case too: if the bank refused to confirm after our guess, the new cards may put it right."""
+        async with new_session() as session:
+            waiting = select(FreezeRow.case_id).join(Case, Case.id == FreezeRow.case_id)
+            waiting = waiting.where(Case.run_id == self.run_id, FreezeRow.status == FreezeStatus.UNDER_REVIEW.value)
+            for case_id in await session.scalars(waiting.distinct()):
+                if case_id:
+                    self.wake(case_id)
 
     # --- one task for each case, so that a slow one never holds up the others ---
 

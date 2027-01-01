@@ -174,7 +174,14 @@ async def _same_owner(report: Report, other: OtherCase, city: CityReader) -> boo
     claims = report.claims
     owners = await asyncio.gather(*map(city.account, other.victim_accounts))
     named = _words(claims.owner_name or "")
-    same_name = any(isinstance(o, Account) and len(named) >= 2 and named == _words(o.owner) for o in owners)
+    written = _words(report.message.text)
+
+    def is_named(owner: str) -> bool:
+        """We know whom we look for, so this also works when no AI could find the name in the message."""
+        words = _words(owner)
+        return len(words) >= 2 and (words == named or words <= written)
+
+    same_name = any(isinstance(o, Account) and is_named(o.owner) for o in owners)
     if not (same_name or set(claims.accounts) & set(other.victim_accounts)):
         return False
     lost = sum(t.amount for t in await asyncio.gather(*map(city.transfer, other.transfer_refs)) if t)
