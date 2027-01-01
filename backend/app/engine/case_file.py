@@ -250,7 +250,9 @@ async def _other_cases(session: AsyncSession, case: Case) -> list[OtherCase]:
 
 async def _corrections(session: AsyncSession) -> list[Correction]:
     rows = await session.execute(
-        select(CorrectionRow, DecisionRow).join(DecisionRow, DecisionRow.id == CorrectionRow.decision_id)
+        select(CorrectionRow, DecisionRow)
+        .join(DecisionRow, DecisionRow.id == CorrectionRow.decision_id)
+        .order_by(CorrectionRow.created_at)
     )
     return [
         Correction(
@@ -259,6 +261,7 @@ async def _corrections(session: AsyncSession) -> list[Correction]:
             verdict_was=decision.verdict,
             reason=correction.reason,
             signal_names=[s["name"] for s in decision.signals],
+            decision_id=decision.id,
         )
         for correction, decision in rows
     ]

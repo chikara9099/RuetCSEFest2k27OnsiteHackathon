@@ -10,7 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.city.client import CityClient
-from app.contracts.city import Attachment, Bank, FreezeKind, FreezeStatus, Info
+from app.contracts.city import BANK_OF_PREFIX, Attachment, Bank, FreezeKind, FreezeStatus, Info
 from app.contracts.engine import (
     AskRequest,
     CityRequest,
@@ -23,18 +23,16 @@ from app.contracts.engine import (
     WatchRequest,
 )
 from app.db.steps import StepKind, record_step
-from app.db.tables import Action, Case, Evidence, File, FreezeRow
+from app.db.tables import Action, Case, Evidence, File, FreezeRow, Message
 from app.engine.bank_facts import temporary_minutes
 from app.engine.rulebook import rules_of_run
 from app.engine.states import NEVER_HAPPENED, WAITING, State
 from app.rules.next_step import LIVE
 
-BANK_OF = {"BC": Bank.BCB, "DW": Bank.DOEL, "NB": Bank.NEON, "OH": Bank.OHB, "SK": Bank.SKY}
-
 
 def bank_of(account_id: str) -> Bank:
     """Every account id starts with its bank's letters."""
-    return BANK_OF[account_id.split("-")[0]]
+    return BANK_OF_PREFIX[account_id.split("-")[0]]
 
 
 async def save_evidence(
@@ -66,6 +64,7 @@ async def save_answer(
     await save_evidence(session, case.id, evidence_id, "STATEMENT", at, info=info, message_id=message_id, text=text)
     files = [Attachment.model_validate(a) for a in answer.get("attachments") or []]
     await save_files(session, case, files, at, message_id, info)
+    of_message = select(Message.bank).where(Message.run_id == case.run_id, Message.city_message_id == message_id)
     record_step(
         session,
         case.id,
@@ -75,6 +74,7 @@ async def save_answer(
         result=text if info != Info.ONE_TIME_CODE else "",
         evidence=[evidence_id, *(f.id for f in files)],
         has_caller_words=True,
+        bank=await session.scalar(of_message),
     )
 
 

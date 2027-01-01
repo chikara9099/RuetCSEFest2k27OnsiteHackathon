@@ -236,6 +236,7 @@ class CaseLoop:
                 at=file.now,
                 result=text,
                 has_caller_words=True,
+                bank=message.bank,
             )
 
     async def _finish(self, case_id: UUID, opinion: Assessment, last_call: bool) -> None:

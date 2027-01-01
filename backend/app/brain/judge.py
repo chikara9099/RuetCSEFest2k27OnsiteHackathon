@@ -18,6 +18,7 @@ from uuid import UUID
 import structlog
 from pydantic import BaseModel, Field
 
+from app.brain.corrections import CORRECTION
 from app.brain.llm import Gateway, LlmUnavailable, Role
 from app.brain.signals import TONIGHT, Facts
 from app.contracts.brain import Signal, SignalGroup
@@ -153,5 +154,5 @@ def allowed_points(judgement: Judgement, signals: Sequence[Signal], *, already_h
 
     In our tests, a liar with a fitting story got an honest phone seller frozen that way.
     """
-    story = sum(s.points for s in signals if s.group == SignalGroup.STORY and s.points > 0)
+    story = sum(s.points for s in signals if s.group == SignalGroup.STORY and s.points > 0 and s.name != CORRECTION)
     return max(0 if already_held else -MOST_POINTS, min(MOST_POINTS - story, judgement.points))

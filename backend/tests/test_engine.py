@@ -4,60 +4,27 @@ To run parts side by side, give each its own TEST_DATABASE name.
 """
 
 import asyncio
-import os
-from collections.abc import AsyncIterator, Callable
+from collections.abc import Callable, Sequence
 from datetime import timedelta
 from typing import Any
 from uuid import uuid5
 
 import httpx
 import pytest
-from sqlalchemy import func, make_url, select, text
-from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy import func, select
 
+from app.answers.rule_cards import Proof, Quote, Rule
 from app.brain.fake import assess as believe_everyone
 from app.city import clock, inbox
 from app.city.client import CityClient
 from app.city.inbox import add_event, find_run
-from app.config import Settings, get_settings
-from app.contracts.brain import Assess, Assessment, CaseView, HoldMoney, Reply
-from app.contracts.city import Bank, city_event
+from app.contracts.brain import Assess, Assessment, CaseView, HoldMoney, ReadRule, Reply
+from app.contracts.city import Bank, FreezeKind, city_event
 from app.db import session as db
-from app.db.tables import Action, Base, Case, Event, FreezeRow, Run, Step
+from app.db.tables import Action, Case, Event, FreezeRow, Run, Step
 from app.engine import happenings
 from app.engine.loop import RunLoop
 from tests.fake_city import START, FakeCity
-
-TEST_DATABASE = os.environ.get("TEST_DATABASE", "golden_test")
-
-
-@pytest.fixture
-async def database(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]:
-    """A separate database, so that a test can never touch real records."""
-    url = make_url(Settings().database_url)
-    admin = create_async_engine(url, isolation_level="AUTOCOMMIT")
-    try:
-        async with admin.connect() as connection:
-            if not await connection.scalar(
-                text("SELECT 1 FROM pg_database WHERE datname = :name"), {"name": TEST_DATABASE}
-            ):
-                await connection.execute(text(f'CREATE DATABASE "{TEST_DATABASE}"'))
-    except (OSError, SQLAlchemyError) as problem:
-        pytest.skip(f"no database: {type(problem).__name__}")
-    finally:
-        await admin.dispose()
-    test_url = url.set(database=TEST_DATABASE).render_as_string(hide_password=False)
-    monkeypatch.setenv("DATABASE_URL", test_url)
-    get_settings.cache_clear()
-    db.get_engine.cache_clear()
-    async with db.get_engine().begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
-        tables = ", ".join(f'"{table.name}"' for table in Base.metadata.sorted_tables)
-        await connection.execute(text(f"TRUNCATE {tables}"))
-    yield
-    await db.get_engine().dispose()
-    db.get_engine.cache_clear()
 
 
 class Night:
@@ -66,6 +33,7 @@ class Night:
     def __init__(self, brain: Assess = believe_everyone) -> None:
         self.city = FakeCity()
         self.brain = brain
+        self.read_rule: ReadRule | None = None
         self.delivered = 0
         self.loop: RunLoop | None = None
         self.http = httpx.AsyncClient(transport=httpx.MockTransport(self.city.handle), base_url="http://city.test")
@@ -86,7 +54,7 @@ class Night:
         async with db.new_session() as session:
             run_id = await session.scalar(select(Run.id))
         assert run_id
-        self.loop = RunLoop(run_id, self.client(), self.brain)
+        self.loop = RunLoop(run_id, self.client(), self.brain, self.read_rule)
         assert await self.loop.start()
 
     async def work(self) -> None:
@@ -94,6 +62,7 @@ class Night:
             await self.restart()
         assert self.loop
         await self.loop.tick()
+        await asyncio.gather(*self.loop._reading.values())
         while self.loop._working:
             await asyncio.gather(*self.loop._working.values())
             await asyncio.sleep(0)
@@ -275,6 +244,35 @@ async def test_a_rule_change_confirms_the_freeze_even_after_closing(start_night:
     assert len(night.city.sent("REQUEST_FREEZE")) == 1
 
 
+async def test_a_new_rule_is_read_and_then_used(start_night: Callable[..., Night]) -> None:
+    seen: list[tuple[str, int]] = []
+
+    async def read(document_id: str, text: str, bank: Bank, before: Sequence[Rule], case_id: Any) -> list[Rule]:
+        seen.append((text, len(before)))
+        quotes = [Quote(document=document_id, text=text)]
+        return [
+            Rule(
+                id="new", action="freeze", bank=bank, document=document_id, evidence=[Proof.TRACE], per_request=15_000,
+                gives=FreezeKind.PERMANENT, quotes=quotes,
+            )
+        ]  # fmt: skip
+
+    night = start_night(hold("NB-2", 20_000))
+    night.read_rule = read
+    night.city.begin()
+    document = {"id": "NB-C99", "issuer": "NEON", "title": "New", "body": "At most 15,000 Tk."}
+    night.city.emit("RULE_CHANGE", bank="NEON", withdrawn="NB-M03", document=document, freezes_under_review=[])
+    await night.play(1)
+    night.city.message(1, "TX-1")
+    await night.play(10)
+    assert [text for text, _ in seen] == ["At most 15,000 Tk."] and seen[0][1] > 0
+    sent = [(r["basis"], r["amount"]) for r in night.city.sent("REQUEST_FREEZE")]
+    assert sent == [("NB-C99", 15_000), ("NB-C99", 5_000)]
+    await night.restart()  # the cards are in the database, so the rule is not lost
+    await night.play(2)
+    assert len(night.city.sent("REQUEST_FREEZE")) == 2
+
+
 async def test_the_end_of_the_run_closes_everything(start_night: Callable[..., Night]) -> None:
     async def broken(case: CaseView, city: Any) -> Assessment:
         raise RuntimeError("no idea")
@@ -301,13 +299,15 @@ async def test_a_large_sum_gets_approval_first(start_night: Callable[..., Night]
 async def test_two_messages_about_one_theft_become_one_case(start_night: Callable[..., Night]) -> None:
     async def same_transfer(case: CaseView, city: Any) -> Assessment:
         for other in case.other_cases:
-            if case.messages[0].transfer_ref in other.transfer_refs:
+            earlier = other.started_at is not None and other.started_at < case.messages[0].at  # as the real Brain does
+            if earlier and case.messages[0].transfer_ref in other.transfer_refs:
                 return Assessment(join_case=other.id, goals=[Reply(message_id=case.messages[0].id, text="Thanks")])
         return await believe_everyone(case, city)
 
     night = start_night(same_transfer)
     night.city.begin()
     night.city.message(1, "TX-1")
+    await night.play(1)
     night.city.message(2, "TX-1")
     await night.play(10)
     assert list(night.city.cases) == ["K-1"]

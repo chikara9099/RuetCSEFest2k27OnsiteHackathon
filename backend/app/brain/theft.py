@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import timedelta
 
+from app.brain.corrections import CORRECTION, with_corrections
 from app.brain.judge import Judgement, allowed_points, second_look
 from app.brain.llm import Gateway
 from app.brain.proof import FileCheck, Proof, check_file
@@ -214,7 +215,8 @@ async def judge_trail(
         nodes = {n.account_id: n for n in trail.money_map.nodes}
         judged = []
         for fact in facts:
-            decision, name = decide(case.id, fact), fact.account.account_id
+            decision = with_corrections(decide(case.id, fact), case.corrections)
+            name = fact.account.account_id
             judged.append(Judged(decision, level(decision.signals), nodes[name], [a.ref for a in fact.arrivals]))
         shops = {j.node.account_id for j in judged if _is_honest(j)}
         if shops <= honest:
@@ -229,7 +231,9 @@ async def judge_trail(
     async def look_again(one: Judged, fact: Facts) -> Judged:
         held = one.node.account_id in standing
         if one.level == Level.CLOSE_CALL and one.node.stolen_amount > 0:
-            looked = await second_look(llm, case.id, fact, one.decision.signals, told, wait=not hurry)
+            # An officer's words stay out of the prompt: they can name people.
+            signs = [s for s in one.decision.signals if s.name != CORRECTION]
+            looked = await second_look(llm, case.id, fact, signs, told, wait=not hurry)
             if looked:
                 one = _with_second_look(one, looked, allowed_points(looked, one.decision.signals, already_held=held))
         if held and one.level != Level.NO and one.decision.verdict != Verdict.HOLD:

@@ -17,6 +17,15 @@ class Bank(StrEnum):
     SKY = "SKY"
 
 
+BANK_OF_PREFIX = {"BC": Bank.BCB, "DW": Bank.DOEL, "NB": Bank.NEON, "OH": Bank.OHB, "SK": Bank.SKY}
+
+
+def bank_of(account_id: str | None) -> Bank | None:
+    """An account id starts with its bank's letters. None for CASH and for ids of other things."""
+    prefix, dash, _ = (account_id or "").partition("-")
+    return BANK_OF_PREFIX.get(prefix) if dash else None
+
+
 class FreezeStatus(StrEnum):
     STARTING = "STARTING"
     ACTIVE = "ACTIVE"
