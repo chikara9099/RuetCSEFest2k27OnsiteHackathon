@@ -11,13 +11,12 @@ What differs from the plan below: gap 3 is solved with a `bank` column on `steps
 
 ## What we still need, and from whom
 
-On 1 January the pages ran against the real backend with `app.portal.seed`: sign-up, approval, cases for three banks, a correction, notices, suspension and every admin page work. They have not been tried on a live run yet.
+On 1 January the pages ran against the real backend with `app.portal.seed`: sign-up, approval, cases for three banks, a correction, notices, suspension and every admin page work. They also followed a live run of `test-4` with the real Brain: every page opened, no bank saw another bank's accounts, and a correction changed the next similar decision.
 
 | Who | Need |
 |---|---|
 | A | `account` on each step: see `steps[].account` below |
 | A | On the server's `.env`: `VITE_MOCK=0`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` with at least 10 characters. Without the last two there is no admin, so nobody can approve a bank |
-| A | `is_test` set on our own runs, so that judges see the evaluation run first |
 | All three | Agree on what our own admin may see of a case: see "Decision to confirm" at the end |
 
 ## How to switch to the real backend

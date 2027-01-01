@@ -62,7 +62,7 @@ export const STEP_KINDS: Record<StepKind, string> = {
   decision: 'Decision',
   request: 'Request',
   result: 'Result',
-  rule: 'Rule change',
+  rule: 'Bank rule',
   problem: 'Problem',
   close: 'Closed',
 }

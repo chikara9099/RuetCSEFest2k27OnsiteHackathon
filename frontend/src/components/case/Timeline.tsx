@@ -19,6 +19,9 @@ function StepLine({ step }: { step: Step }) {
         </p>
         {step.reason && <p className="mt-1">Why: {step.reason}</p>}
         {step.result && <p className="mt-1 text-quiet">{step.result}</p>}
+        {step.kind === 'decision' && !step.reason && (
+          <p className="mt-1 text-quiet">About an account at another bank. Each bank reads the reasons for its own accounts.</p>
+        )}
         {step.caller_words_hidden && <p className="mt-1 text-quiet">The caller’s words stay with their own bank.</p>}
         <References documents={step.documents} evidence={step.evidence} />
       </div>
