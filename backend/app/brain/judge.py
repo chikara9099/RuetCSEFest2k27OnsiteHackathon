@@ -19,12 +19,14 @@ import structlog
 from pydantic import BaseModel, Field
 
 from app.brain.corrections import CORRECTION
+from app.brain.lessons import Memory, as_text
 from app.brain.llm import Gateway, LlmUnavailable, Role
 from app.brain.signals import TONIGHT, Facts
 from app.contracts.brain import Signal, SignalGroup
 from app.contracts.city import CASH, AccountTransfer, LimitedAccount
 
 MOST_POINTS = 2
+NO_MEMORY = Memory()
 SHOWN_BEFORE, SHOWN_TONIGHT = 25, 25
 
 log = structlog.get_logger()
@@ -122,18 +124,28 @@ _running: dict[str, asyncio.Task] = {}
 
 
 async def second_look(
-    llm: Gateway, case_id: UUID, facts: Facts, signals: Sequence[Signal], story: str, *, wait: bool
+    llm: Gateway,
+    case_id: UUID,
+    facts: Facts,
+    signals: Sequence[Signal],
+    story: str,
+    *,
+    wait: bool,
+    memory: Memory = NO_MEMORY,
 ) -> Judgement | None:
     """None if there is no answer (yet). `wait=False` starts the question and lets the case go on without it.
 
     The same account with the same signs is judged once: an opinion that changes with every payment helps nobody.
     """
     question = f"{case_id} {facts.account.account_id} {' '.join(sorted(s.name for s in signals))}"
+    if memory.corrections:
+        question += f" {memory.key}"
     text = _fence(facts_as_text(facts, signals, story))
 
     async def ask() -> Judgement | None:
         try:
-            return await llm.ask(Role.LARGE, "judge", VERSION, SYSTEM, text, Judgement, case_id, same_as=question)
+            known = text + as_text(await memory.recall(llm, case_id))
+            return await llm.ask(Role.LARGE, "judge", VERSION, SYSTEM, known, Judgement, case_id, same_as=question)
         except LlmUnavailable:
             return None
         except Exception as problem:  # a second look is a help, and must never stop a case

@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 from app.brain.assess import assess_with
 from app.brain.judge import Judgement, allowed_points
+from app.brain.lessons import Lesson
 from app.brain.llm import Gateway
 from app.brain.llm.models import Model
 from app.brain.llm.openai_caller import BadAnswer, RawAnswer
@@ -18,6 +19,7 @@ from app.contracts.brain import (
     CaseMessage,
     CaseView,
     CloseCase,
+    Correction,
     HeldMoney,
     HoldMoney,
     LiftFreeze,
@@ -123,6 +125,8 @@ async def run(claims: dict[str, Claims], city: City, judge: Judgement | None = N
             if judge is None:
                 raise BadAnswer("no")
             return RawAnswer(judge, 1, 0, 1)
+        if answer is Lesson:
+            return RawAnswer(Lesson(useful=True, lesson="One big payment to a sleeping account can be theft."), 1, 0, 1)
         return RawAnswer(next(c for text, c in claims.items() if text in user), 1, 0, 1)
 
     view = CaseView.model_validate(
@@ -320,6 +324,19 @@ async def test_the_judge_is_not_asked_when_the_points_decide_and_sees_no_ids() -
     await run({"first": THEFT}, CLOSE, says(0), **UNCLEAR)
     assert len(asked_judge) == 1
     assert "BC-" not in asked_judge[0] and "TX-" not in asked_judge[0]
+
+
+async def test_the_judge_reads_the_lesson_and_never_the_words_of_the_officer() -> None:
+    signs = [s.name for s in (await run({"first": THEFT}, CLOSE, None, **UNCLEAR)).decisions[-1].signals]
+    told = Correction(
+        id=uuid4(), bank=Bank.BCB, verdict_was="do_not_hold", signal_names=signs, reason="Karim sold his account.",
+    )  # fmt: skip
+    for bank, learned in ((Bank.BCB, True), (Bank.NEON, False)):
+        asked_judge.clear()
+        correction = told.model_copy(update={"bank": bank})
+        await run({"first": THEFT}, CLOSE, says(0), **UNCLEAR, corrections=[correction])
+        assert ("sleeping account" in asked_judge[0]) == learned
+        assert "Karim" not in asked_judge[0]
 
 
 async def test_the_judge_never_ends_a_freeze_that_stands() -> None:

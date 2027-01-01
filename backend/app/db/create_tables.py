@@ -11,7 +11,10 @@ from sqlalchemy import text
 from app.db.session import get_engine
 from app.db.tables import Base
 
-ADDED_LATER = ("ALTER TABLE steps ADD COLUMN IF NOT EXISTS bank TEXT",)
+ADDED_LATER = (
+    "ALTER TABLE steps ADD COLUMN IF NOT EXISTS bank TEXT",
+    "ALTER TABLE corrections ADD COLUMN IF NOT EXISTS ignored_at TIMESTAMPTZ",
+)
 
 
 async def create_tables() -> None:

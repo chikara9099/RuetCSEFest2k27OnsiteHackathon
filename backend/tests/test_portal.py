@@ -25,6 +25,7 @@ from app.db.tables import (
     MoneyNodeRow,
     Run,
 )
+from app.engine.case_file import _corrections
 from app.main import app
 from app.portal.setup import set_up
 
@@ -277,6 +278,26 @@ async def test_an_officer_corrects_a_decision_once(admin: httpx.AsyncClient) -> 
     assert [(await neon.post(url, json=body)).status_code for _ in range(2)] == [204, 409]
     [decision] = (await neon.get(f"/api/cases/{case_id}")).json()["decisions"]
     assert decision["correction"]["by"] == "NEON officer" and not decision["can_correct"]
+
+
+async def test_an_admin_can_stop_learning_from_a_correction(admin: httpx.AsyncClient) -> None:
+    case_id = await theft()
+    neon = await officer(admin, "NEON")
+    [decision] = (await neon.get(f"/api/cases/{case_id}")).json()["decisions"]
+    await neon.post(f"/api/decisions/{decision['id']}/corrections", json={"reason": "This is a well known shop."})
+    [row] = (await admin.get("/api/admin/corrections")).json()
+    assert row["officer"] == "NEON officer" and row["learning"]
+    async with new_session() as session:
+        [learned] = await _corrections(session)
+        assert learned.officer and learned.points.keys() == set(learned.signal_names)
+    url = f"/api/admin/corrections/{row['id']}/learning"
+    assert (await neon.put(url, json={"learning": False})).status_code == 403
+    assert (await admin.put(url, json={"learning": False})).status_code == 204
+    async with new_session() as session:
+        assert await _corrections(session) == []
+    assert (await admin.put(url, json={"learning": True})).status_code == 204
+    async with new_session() as session:
+        assert len(await _corrections(session)) == 1
 
 
 async def test_notices_belong_to_their_bank(admin: httpx.AsyncClient) -> None:

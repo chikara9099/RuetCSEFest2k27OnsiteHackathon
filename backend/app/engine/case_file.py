@@ -252,6 +252,7 @@ async def _corrections(session: AsyncSession) -> list[Correction]:
     rows = await session.execute(
         select(CorrectionRow, DecisionRow)
         .join(DecisionRow, DecisionRow.id == CorrectionRow.decision_id)
+        .where(CorrectionRow.ignored_at.is_(None))
         .order_by(CorrectionRow.created_at)
     )
     return [
@@ -262,6 +263,8 @@ async def _corrections(session: AsyncSession) -> list[Correction]:
             reason=correction.reason,
             signal_names=[s["name"] for s in decision.signals],
             decision_id=decision.id,
+            officer=correction.user_id,
+            points={s["name"]: s["points"] for s in decision.signals},
         )
         for correction, decision in rows
     ]

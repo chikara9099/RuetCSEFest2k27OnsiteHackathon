@@ -6,8 +6,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import timedelta
 
-from app.brain.corrections import CORRECTION, with_corrections
+from app.brain.corrections import CORRECTION, Learning, with_corrections
 from app.brain.judge import Judgement, allowed_points, second_look
+from app.brain.lessons import memory_for
 from app.brain.llm import Gateway
 from app.brain.proof import FileCheck, Proof, check_file
 from app.brain.read import Loss, MessageKind
@@ -19,6 +20,7 @@ from app.brain.story import StoryCheck, check_story
 from app.brain.suspects import collect_facts, decide
 from app.brain.trace import Frozen, Trail, trace
 from app.brain.write import caller_text
+from app.config import get_settings
 from app.contracts.brain import (
     AskCaller,
     Assessment,
@@ -211,6 +213,7 @@ async def judge_trail(
     city: CityReader,
     llm: Gateway,
 ) -> tuple[Trail, list[Judged]]:
+    learning = Learning(get_settings().learning, get_settings().learning_limits)
     frozen = [Frozen(f.account_id, f.amount, f.since) for f in case.freezes if f.status in STANDING]
     others = [o for o in case.other_cases if o.id in links]
     honest: set[str] = set()
@@ -222,7 +225,7 @@ async def judge_trail(
         nodes = {n.account_id: n for n in trail.money_map.nodes}
         judged = []
         for fact in facts:
-            decision = with_corrections(decide(case.id, fact), case.corrections)
+            decision = with_corrections(decide(case.id, fact), case.corrections, learning)
             name = fact.account.account_id
             judged.append(Judged(decision, level(decision.signals), nodes[name], [a.ref for a in fact.arrivals]))
         shops = {j.node.account_id for j in judged if _is_honest(j)}
@@ -238,9 +241,10 @@ async def judge_trail(
     async def look_again(one: Judged, fact: Facts) -> Judged:
         held = one.node.account_id in standing
         if one.level == Level.CLOSE_CALL and one.node.stolen_amount > 0:
-            # An officer's words stay out of the prompt: they can name people.
+            # An officer's own words stay out of the prompt: they can name people. Only the lesson goes in.
             signs = [s for s in one.decision.signals if s.name != CORRECTION]
-            looked = await second_look(llm, case.id, fact, signs, told, wait=not hurry)
+            memory = memory_for(one.decision, case.corrections, learning)
+            looked = await second_look(llm, case.id, fact, signs, told, wait=not hurry, memory=memory)
             if looked:
                 one = _with_second_look(one, looked, allowed_points(looked, one.decision.signals, already_held=held))
         if held and one.level != Level.NO and one.decision.verdict != Verdict.HOLD:

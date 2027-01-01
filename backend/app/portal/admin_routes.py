@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.contracts.city import Bank
 from app.db.session import new_session
-from app.db.tables import AuditLog, BankAccess, Case, LlmCall, Step, User
+from app.db.tables import AuditLog, BankAccess, Case, CorrectionRow, DecisionRow, LlmCall, Step, User
 from app.portal.auth import Admin
 from app.portal.case_routes import RunId
 from app.portal.records import pick_run, read_records, time_of
@@ -17,8 +17,10 @@ from app.portal.shapes import (
     ActivityItem,
     BankRow,
     CaseCost,
+    CorrectionRowView,
     CostLine,
     Costs,
+    LearnInput,
     Me,
     Money,
     Officer,
@@ -100,6 +102,45 @@ async def approve(me: Admin, bank_id: Bank) -> None:
 @router.post("/banks/{bank_id}/suspend", status_code=204)
 async def suspend(me: Admin, bank_id: Bank) -> None:
     await _set_status(me, bank_id, "SUSPENDED")
+
+
+@router.get("/corrections")
+async def corrections(me: Admin) -> list[CorrectionRowView]:
+    """What the system learns from, and who said it."""
+    question = (
+        select(CorrectionRow, DecisionRow, User.name)
+        .join(DecisionRow, DecisionRow.id == CorrectionRow.decision_id)
+        .join(User, User.id == CorrectionRow.user_id)
+        .order_by(CorrectionRow.created_at.desc())
+        .limit(NEWEST)
+    )
+    async with new_session() as session:
+        rows = (await session.execute(question)).all()
+    return [
+        CorrectionRowView(
+            id=row.id,
+            bank=row.bank,
+            officer=name,
+            at=row.created_at,
+            verdict_was=decision.verdict,
+            signs=[s["name"] for s in decision.signals],
+            reason=row.reason,
+            learning=row.ignored_at is None,
+        )
+        for row, decision, name in rows
+    ]
+
+
+@router.put("/corrections/{correction_id}/learning", status_code=204)
+async def learn_or_ignore(me: Admin, correction_id: UUID, choice: LearnInput) -> None:
+    """The correction stays on record. We only stop (or start again) learning from it, from the next decision on."""
+    async with new_session() as session, session.begin():
+        row = await session.get(CorrectionRow, correction_id, with_for_update=True)
+        if row is None:
+            raise HTTPException(404, "This correction does not exist.")
+        row.ignored_at = None if choice.learning else func.now()
+        what = "learn from a correction" if choice.learning else "ignore a correction"
+        session.add(AuditLog(user_id=me.id, bank=row.bank, what=what, details={"correction": str(row.id)}))
 
 
 @router.get("/activity")

@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     city_key: SecretStr = SecretStr("")
     openai_api_key: SecretStr = SecretStr("")
     brain: Literal["fake", "real"] = "fake"
+    learning: bool = True  # learn from officers' corrections: the points, and lessons for the AI judge
+    learning_limits: bool = True  # one point at most, and an officer counts once for each kind of case
     database_url: str = "postgresql+asyncpg://golden:change-me@127.0.0.1:5435/golden"
     commit_sha: str = "dev"
     admin_email: str = ""  # the portal's first admin, made by app.portal.setup

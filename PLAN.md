@@ -260,6 +260,37 @@ More limits, all in code: it is asked only about close calls that hold stolen mo
 
 Twelve scenes that we wrote ourselves show that the idea works, not how often it is right.
 
+### Learning from officers
+
+Fixed points can be studied and avoided, so officers' corrections change them. Two parts learn, each with its own job:
+
+| Part | What it learns | Where |
+|---|---|---|
+| **The points** | How much each sign is worth at this bank: logistic regression that starts from our points and is pulled back to them. Worked out again each time from the corrections, without AI | `backend/app/brain/corrections.py` |
+| **The AI judge's memory** | Short general lessons, written once from an officer's reason. The judge reads the three that fit best, for close calls only | `backend/app/brain/lessons.py` |
+
+**Limits, because feedback can be wrong, by mistake or on purpose.** All learning moves a case by 1 point at most, and an officer counts once for each kind of case. Lessons stay inside one bank and hold no names, numbers or sweeping claims. An admin can stop the learning from one correction. `LEARNING=off` returns to our own points, and `LEARNING_LIMITS=off` lifts the first two limits for experiments. Two limits can't be switched off: a hold needs two kinds of signs, and the judge moves 2 points at most.
+
+**Measured [tested]** with `backend/tools/check_learning.py`, on examples that we wrote:
+
+| Corrections | 6 kinds of theft, limits on | Limits off |
+|---|---|---|
+| None | 6 held | 6 held |
+| One bribed officer, 10 times each | 5 held, 1 close call | **0 held** |
+| Five bribed officers | 5 held, 1 close call | 0 held, 1 close call |
+
+What this can't do: it changes the worth of signs that we measure, but it never finds a new sign. Officers can mark only wrong decisions so far, so it learns from mistakes alone. We have no real feedback yet, so we can show that it adapts, not that it catches more thieves.
+
+### How we evaluate the AI judge
+
+Officers' feedback is one source of five, because it is late, rare and can be wrong:
+
+1. **Invented cases with a known answer**, run several times: honest people held, crew missed, how often the answer changes.
+2. **Attacks:** liars, memos with orders, poisoned lessons.
+3. **With and without it:** the same cases with the judge off, and with the memory off. If it does not help, it goes.
+4. **Officers' corrections** that it has never learned from. What teaches it can't also test it.
+5. **Live numbers:** share of close calls, answers that failed, seconds and cost.
+
 ### Releasing money needs more proof than freezing it
 
 CN-02 §3 asks for a light check to freeze, because waiting loses money, and a full check to release. This applies to old freezes and to our own.
@@ -654,8 +685,8 @@ Two marks each. All four come almost free from this design.
 |---|---|---|
 | **Linked cases** | When two cases trace money to the same account, store a link. It also adds 3 points to that account's score | Open a case and see "Linked to K-3 through this account" |
 | **Money map** | React Flow draws the stored path, grouped by bank. Held is green, cashed is red, still free is amber | Open the map tab of any theft case |
-| **Officer corrections** | The officer says what was wrong and why. Later cases at that bank with similar signs show the correction and shift by 1 point at most, so one bad correction can't switch off the protection. "Similar" means the same bank and at least 50% of the signs in common (`backend/app/brain/corrections.py`) | Correct a decision, play a similar case, and see "Used officer correction" |
-| **Private logs** | Logs hold ids only, never message text. A filter masks anything shaped like a phone number, including Bangla digits. A test searches the logs after a full run | Search the logs for `01` numbers |
+| **Officer corrections** | The officer says what was wrong and why. Later cases at that bank that share signs show the correction and shift by 1 point at most, so one bad correction can't switch off the protection. An admin can stop the learning from one correction (`PUT /api/admin/corrections/{id}/learning`). How it learns: section 5, "Learning from officers" | Correct a decision, play a similar case, and see "Used officer correction" |
+| **Private logs** | Logs hold ids only, never message text. A filter masks anything shaped like a phone number, including Bangla digits, in our own lines and in those of libraries. A test searches the logs after a full run | Search the logs for `01` numbers |
 
 ---
 

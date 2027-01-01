@@ -43,6 +43,10 @@ class CorrectionInput(BaseModel):
     reason: Annotated[str, words(10, 1000)]
 
 
+class LearnInput(BaseModel):
+    learning: bool
+
+
 # --- What they get -------------------------------------------------------------
 
 
@@ -289,3 +293,16 @@ class Costs(BaseModel):
     by_job: list[CostLine]
     by_model: list[CostLine]
     by_case: list[CaseCost]
+
+
+class CorrectionRowView(BaseModel):
+    """For the admin: one correction, and whether we learn from it."""
+
+    id: UUID
+    bank: str
+    officer: str
+    at: datetime
+    verdict_was: str
+    signs: list[str]
+    reason: str
+    learning: bool

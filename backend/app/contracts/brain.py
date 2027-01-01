@@ -75,7 +75,7 @@ class OtherCase(BaseModel):
 
 
 class Correction(BaseModel):
-    """An officer said that a past decision was wrong. It may move a score by one point at most."""
+    """An officer said that a past decision was wrong. With the limits on, it moves a score by one point at most."""
 
     id: UUID
     bank: Bank
@@ -83,6 +83,8 @@ class Correction(BaseModel):
     reason: str
     signal_names: list[str]
     decision_id: UUID | None = None  # the decision that was wrong
+    officer: UUID | None = None
+    points: dict[str, int] = {}  # what each sign was worth then
 
 
 class CaseView(BaseModel):

@@ -353,6 +353,7 @@ class CorrectionRow(HasId, Base):
     bank: Mapped[str]
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     reason: Mapped[str]
+    ignored_at: Mapped[datetime | None]  # an admin decided that we must not learn from it
 
 
 class AuditLog(HasId, Base):
