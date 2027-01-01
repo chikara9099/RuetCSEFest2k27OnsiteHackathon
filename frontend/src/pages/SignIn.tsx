@@ -1,5 +1,6 @@
 import { type FormEvent, type ReactNode, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Sunset } from '@/components/Sunset'
 import { Button, Field, inputStyle, Problem } from '@/components/ui'
 import { usesSampleData } from '@/lib/api'
 import { BANK_IDS, BANK_NAMES } from '@/lib/format'
@@ -8,11 +9,14 @@ import { useSignIn, useSignUp } from '@/lib/queries'
 export function EntryPage({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="grid min-h-dvh md:grid-cols-2">
-      <div className="flex flex-col justify-end bg-navy p-8 text-white md:p-12">
-        <p className="text-4xl leading-tight font-bold md:text-5xl">CiverBank</p>
-        <p className="mt-4 max-w-md text-lg text-white/85">
-          Stolen money moves between banks in minutes. This service follows it, asks the right bank to hold it, and shows you why.
-        </p>
+      <div className="sky flex flex-col overflow-hidden">
+        <div className="relative p-8 md:p-12">
+          <p className="text-4xl leading-tight font-bold md:text-5xl">CiverBank</p>
+          <p className="mt-4 max-w-md text-lg text-white/85">
+            Stolen money moves between banks in minutes. This service follows it, asks the right bank to hold it, and shows you why.
+          </p>
+        </div>
+        <Sunset className="mt-auto h-56 w-full shrink-0 md:h-[min(40vw,60vh)]" />
       </div>
       <main className="flex items-center p-8 md:p-12">
         <div className="w-full max-w-sm">

@@ -3,12 +3,15 @@
 
 @theme {
   --font-sans: "Figtree Variable", "Nirmala UI", "Noto Sans Bengali", system-ui, sans-serif;
-  --color-ink: #10182a;
-  --color-quiet: #556074;
-  --color-line: #dfe3ea;
-  --color-wash: #f4f6f9;
-  --color-navy: #0b2a4a;
-  --color-action: #0b57d0;
+  --color-ink: #1e1033;
+  --color-quiet: #5f5376;
+  --color-line: #e4dbec;
+  --color-wash: #f8f3fa;
+  --color-dusk: #2b1350;
+  --color-plum: #6e2c6c;
+  --color-sun: #ffcf5c;
+  --color-coral: #ff9a7a;
+  --color-action: #9c2391;
   /* The same four colours mean the same thing on every page: where the stolen money is. */
   --color-held: #0a7f4b;
   --color-free: #a85b00;
@@ -26,6 +29,16 @@
   :focus-visible {
     outline: 2px solid var(--color-action);
     outline-offset: 2px;
+  }
+}
+
+/* The evening sky behind the menu and the sign-in page. */
+@layer components {
+  .sky {
+    @apply bg-dusk bg-linear-to-b from-dusk to-plum text-white;
+    :focus-visible {
+      outline-color: var(--color-sun);
+    }
   }
 }
 

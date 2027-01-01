@@ -69,9 +69,10 @@ export function Shell({ me }: { me: Me }) {
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
-      <aside className="bg-navy text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col">
-        <div className="flex items-center justify-between gap-4 px-5 pt-5">
-          <div className="min-w-0">
+      <aside className="sky lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col">
+        <div className="flex items-center justify-between gap-3 px-5 pt-5">
+          <img src="/favicon.png" alt="" className="size-11 shrink-0 rounded-[20%] ring-1 ring-white/30" />
+          <div className="min-w-0 flex-1">
             <p className="text-xl font-bold">CiverBank</p>
             <p className="truncate text-white/75">{me.bank ? BANK_NAMES[me.bank] : 'Admin panel'}</p>
           </div>
@@ -85,7 +86,7 @@ export function Shell({ me }: { me: Me }) {
               key={path}
               to={`${home}/${path}`}
               className={({ isActive }) =>
-                `shrink-0 rounded-md px-3 py-2.5 font-medium ${isActive ? 'bg-white text-navy' : 'hover:bg-white/10'}`
+                `shrink-0 rounded-md px-3 py-2.5 font-medium ${isActive ? 'bg-linear-to-r from-sun to-coral text-dusk' : 'hover:bg-white/10'}`
               }
             >
               {text}

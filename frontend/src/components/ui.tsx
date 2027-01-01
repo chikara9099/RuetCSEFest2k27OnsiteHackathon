@@ -138,7 +138,7 @@ export function Choices<T extends string>({
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
           className={`min-h-10 rounded-md px-3 font-medium ${
-            option.value === value ? 'bg-navy text-white' : 'bg-wash text-ink hover:bg-line'
+            option.value === value ? 'bg-dusk text-white' : 'bg-wash text-ink hover:bg-line'
           }`}
         >
           {option.text}

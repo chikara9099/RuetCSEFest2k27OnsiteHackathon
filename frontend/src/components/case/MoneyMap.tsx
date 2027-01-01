@@ -9,7 +9,7 @@ const COLUMN = 360
 const ROW = 105
 
 const LOOKS: Record<MoneyState, string> = {
-  victim: 'border-navy bg-navy text-white',
+  victim: 'border-dusk bg-dusk text-white',
   held: 'border-held bg-held text-white',
   free: 'border-free bg-white text-free',
   moved_on: 'border-quiet bg-white text-quiet',
