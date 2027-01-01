@@ -299,13 +299,15 @@ async def test_a_large_sum_gets_approval_first(start_night: Callable[..., Night]
 async def test_two_messages_about_one_theft_become_one_case(start_night: Callable[..., Night]) -> None:
     async def same_transfer(case: CaseView, city: Any) -> Assessment:
         for other in case.other_cases:
-            if case.messages[0].transfer_ref in other.transfer_refs:
+            earlier = other.started_at is not None and other.started_at < case.messages[0].at  # as the real Brain does
+            if earlier and case.messages[0].transfer_ref in other.transfer_refs:
                 return Assessment(join_case=other.id, goals=[Reply(message_id=case.messages[0].id, text="Thanks")])
         return await believe_everyone(case, city)
 
     night = start_night(same_transfer)
     night.city.begin()
     night.city.message(1, "TX-1")
+    await night.play(1)
     night.city.message(2, "TX-1")
     await night.play(10)
     assert list(night.city.cases) == ["K-1"]
