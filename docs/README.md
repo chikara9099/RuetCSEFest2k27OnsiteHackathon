@@ -26,16 +26,18 @@ flowchart TB
     People["Admin and<br/>bank officers"]
     AI["OpenAI API<br/>main and backup models"]
 
-    subgraph Server["One server, Docker Compose"]
-        Caddy["Caddy<br/>web server"]
+    subgraph Server["One server, Docker Compose behind nginx"]
+        Nginx["nginx<br/>HTTPS"]
+        Caddy["Caddy<br/>sends each request on"]
         UI["React portal"]
         API["api process<br/>saves events, serves the portal"]
         DB[("PostgreSQL<br/>events, cases, steps,<br/>requests, timers, costs")]
         Worker["worker process<br/>handles the cases"]
     end
 
-    City -->|events| Caddy
-    People --> Caddy
+    City -->|events| Nginx
+    People --> Nginx
+    Nginx --> Caddy
     Caddy --> UI
     Caddy --> API
     API <-->|save first, then answer 200| DB
@@ -106,6 +108,9 @@ flowchart TD
 ```
 
 - **The story is not proof.** What the caller says never counts as one of the two kinds of sign.
+- **A wrong number is not theft.** If nobody took the money or tricked the caller, their story adds no points against the receiver.
+- **A vague message about a payment is not brushed off.** "Taka nai" with a payment attached is handled as a possible theft, and we ask the caller what happened.
+- **The second look sees the neighbours.** For a close call, the AI also reads what the accounts one step before and after did with the stolen money. This gives no points of its own.
 - **Honest people are protected.** A steady shop, or a sender who paid the account before, takes 3 points away.
 - **The AI can't press a button.** It has no tools, so an order hidden in a message or a PDF has nothing to control.
 - **Rules are cards that code picks.** Each [rule card](../knowledge/rules) quotes the bank's document, and the service refuses to load a card whose quote is not there. If a bank changes its rule during a run, AI reads the new document, and code checks what it read before we use it.
@@ -229,4 +234,6 @@ It learns from mistakes only, because officers can't yet mark a decision as righ
 - We set the points by hand and tuned them on the local test problems. A new trick may need new points.
 - All our models come from one company. If it is down, we can still read simple messages, but not scans.
 - One server is one point of failure. The city keeps every event, so we catch up, but minutes are lost.
+- A short message such as "please check this one" can be read as an ordinary question, and then it gets only a reply.
+- If the first message about a wrong number is unclear, the money may be held before the caller explains.
 - A skilled liar whose records look normal can still get past us.
