@@ -18,7 +18,7 @@ from app.brain.reported import SMALL
 from app.contracts.brain import MoneyEdge, MoneyMap, MoneyNode, MoneyState
 from app.contracts.city import CASH, AccountTransfer, Bank, CityReader, Transfer
 
-MOST_ACCOUNTS = 40  # a safety stop, far above any trail we have seen
+MOST_ACCOUNTS = 150  # a safety stop: each account costs a lookup, and we may make about 8 a second
 
 
 @dataclass(frozen=True)
@@ -142,7 +142,12 @@ def is_everyday(line: AccountTransfer, known: Collection[str | None]) -> bool:
 async def _payments_out(account: str, since: datetime, city: CityReader) -> list[Transfer]:
     history = await city.transfers(account)
     known = {line.other for line in history if line.at < since}
-    lines = [line for line in history if line.dir == "OUT" and line.at >= since and not is_everyday(line, known)]
+    lines = [line for line in history if line.dir == "OUT" and line.at >= since]
+    everyday = [line for line in lines if is_everyday(line, known)]
+    # Skipping is a small allowance for the whole account, not for each payment. Otherwise a thief could send
+    # 1 Taka to a hundred helpers in advance, and later drain the account to them in "everyday" amounts.
+    if sum(line.amount for line in everyday) <= SMALL:
+        lines = [line for line in lines if line not in everyday]
     # A bank that is not connected hides the receiver in this list, but the transfer itself shows it.
     hidden = [line.ref for line in lines if line.other is None]
     found = {ref: t for ref, t in zip(hidden, await asyncio.gather(*map(city.transfer, hidden)), strict=True) if t}
@@ -176,9 +181,9 @@ async def trace(
     onward: dict[str, list[Transfer]] = {}
     while True:
         trail = follow(reported, [t for ts in onward.values() for t in ts], honest=honest, held=held)
-        new = [n.account_id for n in trail.money_map.nodes if n.account_id not in onward and n.account_id not in skip]
+        nodes = [n for n in trail.money_map.nodes if n.account_id not in onward and n.account_id not in skip]
+        # The biggest sums first, so that a flood of tiny payments can't push a large one out of sight.
+        new = [n.account_id for n in sorted(nodes, key=lambda n: -n.stolen_amount)][: MOST_ACCOUNTS - len(onward)]
         if not new:
-            return trail
-        if len(onward) + len(new) > MOST_ACCOUNTS:
-            return Trail(trail.money_map, trail.returned, complete=False)
+            return Trail(trail.money_map, trail.returned, complete=not nodes)
         onward.update(zip(new, await asyncio.gather(*(_payments_out(a, since, city) for a in new)), strict=True))

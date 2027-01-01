@@ -137,3 +137,24 @@ async def test_small_payments_to_known_people_are_skipped_but_not_to_strangers()
     result = where(await trace([THEFT], city))
     assert "TEA" not in result
     assert result["STRANGER"] == (MoneyState.FREE, 300)
+
+
+def drain_through_helpers(count: int, each: int) -> list[Transfer]:
+    """A paid every helper 1 Taka last week, so the helpers look like old acquaintances."""
+    before = [pay(f"OLD{i}", -9_000, 1, "A", f"HELPER{i}") for i in range(count)]
+    return [*before, *(pay(f"S{i}", 2, each, "A", f"HELPER{i}") for i in range(count))]
+
+
+async def test_many_small_payments_can_not_hide_a_large_sum() -> None:
+    theft = pay("T1", 0, 6_700, "VICTIM", "A")
+    trail = await trace([theft], SmallCity([theft, *drain_through_helpers(100, 67)]))
+    helpers = [n for n in trail.money_map.nodes if n.account_id.startswith("HELPER")]
+    assert (len(helpers), sum(n.stolen_amount for n in helpers), trail.complete) == (100, 6_700, True)
+
+
+async def test_a_flood_of_accounts_makes_the_trail_incomplete_but_never_hides_the_largest_sum() -> None:
+    flood = [pay(f"S{i}", 2, 10, "A", f"X{i}") for i in range(400)]
+    big = [pay("BIG", 3, 50_000, "A", "B"), pay("NEXT", 4, 50_000, "B", "C")]
+    trail = await trace([THEFT], SmallCity([THEFT, *flood, *big]))
+    assert not trail.complete
+    assert where(trail)["C"] == (MoneyState.FREE, 50_000)

@@ -190,7 +190,7 @@ Code works out the outcome from the amounts, never the LLM: `RECOVERED` if all i
 
 - **Start** at the reported transfer. If there is none, find it by amount, time or payee in the caller's own transfers, or in the file they sent.
 - **Check the total.** If the caller says 60,000 and the transfer is 20,000, look for other payments to new payees that night.
-- **Follow forward.** Money that leaves after the stolen money arrived carries it, up to the stolen amount. Small payments (under 3,000 Tk) to people the account already knew are skipped.
+- **Follow forward.** Money that leaves after the stolen money arrived carries it, up to the stolen amount. Small payments to people the account already knew are skipped, but only up to 3,000 Tk **in total** per account, so a thief can't drain it in small pieces.
 - **Stop** at cash (lost) and at an honest shop (never frozen, CN-03 §3). An unconnected bank hides the next account in its list, but looking up the transfer by its id still shows it **[tested]**.
 - **Hold** only the stolen money still there, never the whole balance.
 
@@ -204,16 +204,18 @@ Points are easy to explain to an officer and easy to tune. Each one appears in t
 |---|---|---:|---|
 | Story | Describes theft or a trick, and the facts we checked match | +2 | CN-03 §1 |
 | Story | Contradicts the records, such as "not me" about a payee they paid before | −2 | NB-M03 §2.3 |
-| Size | Money in tonight is 3 times a normal month, the median of its past months (+1 from 2 times) | +2 | CN-03 §2 |
+| Size | Money in tonight is 3 times a normal month, the median of its past active months (+1 from 2 times). Money from a regular payer is left out | +2 | CN-03 §2 |
 | Speed | 80% or more of what arrived tonight left within an hour. Counts only if tonight's money is at least half a normal month | +2 | CN-03 §2, BC-C08 |
 | Speed | The victim sent 3,000 Tk or more to several new payees within 10 minutes, and this is one | +2 | Seen in tests |
+| Speed | It split stolen money over 5 or more accounts within an hour | +2 | Against draining in small pieces |
+| Speed | It received one of those pieces | +1 | Same |
 | Network | First payment ever from this sender. An unconnected bank hides the name but still says `dealt_before` | +1 | CN-03 §2 |
 | Network | Two or more other strangers paid in tonight. Not counted for agents and shops, who serve strangers every day | +2 | CN-03 §2, DW-M02 §3 |
 | Network | The money came through an account that passed it straight on | +2 | CN-03 §1.2 |
 | Network | Already linked to another victim | +3 | Our own records |
 | Identity | Silent for 3 months or more, then active tonight | +1 | Idea from BC-C08 |
 | Identity | SIM changed in the last 72 hours, or phone shared with another account on the trail. Counts only next to another sign | +1 | CN-02 §4, BC-C08 |
-| Honest | This sender has paid this account before, in a similar way | −3 | NB-M03 §2.2, OH-M05 §2.2 |
+| Honest | This sender has paid this account before, at least a third of this amount. 1 Tk in advance does not count | −3 | NB-M03 §2.2, OH-M05 §2.2 |
 | Honest | Shop or agent with a steady history that this payment fits | −3 | CN-03 §3 and §4 |
 | Honest | Neon student, December or January, money goes on to a university | −2 | NB-C16 |
 
@@ -228,17 +230,17 @@ Account age gives no points either way, for the reason in BC-C08.
 
 "One sign proves nothing" is the City's own rule (CN-03 §2), so the two-group condition is fixed in code.
 
-**We ran this table as code on all 12 single cases [tested].** We set the story points by hand, because the LLM part does not exist yet.
+**We measured this on all 12 single cases [tested].** The code is in `backend/app/brain/signals.py`, and `backend/tools/check_scoring.py` repeats the check. We set the story points by hand, because the LLM part does not exist yet.
 
 | Accounts we scored | Result |
 |---|---|
-| 14 accounts on the path of a reported theft | **13 score high enough to hold within 2 city minutes of the report.** One scores 4 and goes to the large model: it is at Skyline, which is not connected and shows us less |
-| The honest shop in the false report | −8, so no hold |
-| 160 ordinary accounts, scored as if someone had wrongly reported a payment to them | **None scores high enough to hold.** 108 are watched only. All 108 have signs from one group, so even a wrong LLM answer could not freeze them |
+| 14 accounts on the path of a reported theft, seen 2 city minutes after the report | **All 14 score high enough to hold** |
+| The honest shop in the false report | −5, so no hold |
+| 162 ordinary accounts, scored as if someone had wrongly reported a recent payment to them | **None scores high enough to hold.** 61 are watched only, with signs from one group, so even a wrong LLM answer could not freeze them |
 
-The first version of the table would have frozen two ordinary people who quickly spent a small payment. That is why the first speed sign now needs at least half a normal month's money.
+Measuring changed the table three times. Spending a small payment quickly no longer counts. Money from a regular payer no longer counts as unusual: one low earner would have been frozen for that. And the city leaves silent months out of its totals, so we now look for the gap.
 
-Two honest limits. The city never says who is innocent, so "ordinary" means accounts the victims dealt with that are not on the stolen path. And we tuned on these same cases, so this shows that the idea works, not how well it does on new ones. The evals must add honest look-alikes: a landlord, a tutor, a semester fee, a busy agent, a second-hand sale.
+Three honest limits. The city never says who is innocent, so "ordinary" means accounts the victims dealt with that are not on the stolen path. We tuned on these same cases, so this shows that the idea works, not how well it does on new ones. And 7 of the 14 need the 2 story points to reach 5, so reading the message correctly matters. The evals must add honest look-alikes: a landlord, a tutor, a semester fee, a busy agent, a second-hand sale.
 
 ### Step 3: close calls (large LLM)
 
@@ -649,7 +651,7 @@ Two marks each. All four come almost free from this design.
 
 ### Likely questions
 
-**What if the LLM is wrong?** It can't act. What it reads is checked against bank records, its vote moves a score by 2 points at most, and the rule book still has to agree. In our check of 160 ordinary accounts, no LLM answer could have frozen one.
+**What if the LLM is wrong?** It can't act. What it reads is checked against bank records, its vote moves a score by 2 points at most, and the rule book still has to agree. In our check of 162 ordinary accounts, no LLM answer could have frozen one.
 
 **Why points and not a trained model?** We have no labelled data, and an officer must be able to read the reason. With real outcomes from banks, we would learn the weights.
 

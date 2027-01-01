@@ -1,0 +1,104 @@
+"""Measures the points on finished Test Runner runs. Each run is given as URL,RUN,STORY[,AMOUNT[,COUNT]].
+
+uv run python -m tools.check_scoring http://127.0.0.1:12027,R-1,fits,60000
+
+It scores (1) every account on the trail, seeing only what was visible 2 city minutes after the report, and
+(2) ordinary accounts the victim dealt with, as if somebody had wrongly reported a payment to them.
+STORY and AMOUNT stand in for what the LLM will read in the message.
+"""
+
+import argparse
+import asyncio
+from collections import Counter
+from datetime import datetime, timedelta
+from uuid import uuid4
+
+import httpx
+
+from app.brain.reported import Claim, pick_reported
+from app.brain.signals import Arrival, Facts, Story, find_signals, level, total
+from app.brain.suspects import collect_facts, decide
+from app.brain.trace import trace
+from app.config import get_settings
+from app.contracts.brain import Signal
+from app.contracts.city import CASH, AccountTransfer
+from tools.show_trace import RunReader
+
+
+class AsOf(RunReader):
+    """The city as it was at one moment, so that a finished run can't tell us the future."""
+
+    now: datetime
+
+    async def transfers(self, account_id: str, since: datetime | None = None) -> list[AccountTransfer]:
+        return [line for line in await super().transfers(account_id) if line.at <= self.now]
+
+
+def describe(signals: list[Signal]) -> str:
+    return " ".join(f"{s.name}{s.points:+d}" for s in signals)
+
+
+async def check(run: str) -> tuple[list[str], list[tuple[str, str]]]:
+    url, run_id, story, *claimed = run.split(",")
+    claim = Claim(*(int(c) or None for c in claimed))
+    headers = {"Authorization": f"Bearer {get_settings().city_key.get_secret_value()}"}
+    async with httpx.AsyncClient(base_url=f"{url}/v1/runs/{run_id}/", headers=headers, timeout=15) as client:
+        city = AsOf(client)
+        events = (await city.get("inbox?after=0")).raise_for_status().json()["events"]
+        message = next(e for e in events if e["kind"] == "MESSAGE")
+        at = datetime.fromisoformat(message["at"])
+        city.now = at + timedelta(minutes=2)
+        history = [line for a in message["customer"]["accounts"] for line in await city.transfers(a)]
+        picked = pick_reported(history, at, message["transfer_ref"], claim)
+        reported = [t for ref in picked.refs if (t := await city.transfer(ref))]
+        trail = await trace(reported, city)
+        rows = []
+        on_trail = {n.account_id for n in trail.money_map.nodes} | {*message["customer"]["accounts"], CASH}
+        for facts in await collect_facts(trail, city, Story(story)):
+            decision = decide(uuid4(), facts)
+            account = facts.account
+            signs = describe(decision.signals)
+            head = f"{account.account_id} {account.type:9}{decision.score:>4} {level(decision.signals):10}"
+            rows.append(f"{head} {decision.confidence:6} {signs}")
+
+        ordinary = []
+        others = sorted({line.other for line in history if line.other} - on_trail)[:25]
+        city.now = at + timedelta(days=1)
+        for name in others:
+            lines = sorted(await city.transfers(name), key=lambda line: line.at)
+            first_time: dict[str, AccountTransfer] = {}
+            for line in lines:
+                if line.dir == "IN" and line.other not in (None, CASH):
+                    first_time.setdefault(str(line.other), line)
+            # The city shows 7 months of totals. An older payment would have no past to compare with.
+            recent = [line for line in first_time.values() if line.at >= at - timedelta(days=90)]
+            if not recent:
+                continue
+            payment = max(recent, key=lambda line: line.amount)
+            facts = Facts(
+                account=await city.account(name),
+                history=[line for line in lines if line.at <= payment.at + timedelta(hours=1)],
+                arrivals=[Arrival(payment.ref, payment.at, payment.amount, str(payment.other))],
+                story=Story.FITS,
+            )
+            signals = find_signals(facts)
+            ordinary.append((level(signals).value, f"{name} {facts.account.type} {total(signals)} {describe(signals)}"))
+    return rows, ordinary
+
+
+async def main(runs: list[str]) -> None:
+    results = await asyncio.gather(*map(check, runs))
+    for run, (rows, _) in zip(runs, results, strict=True):
+        print(f"\n{run}")
+        print("\n".join(f"  {row}" for row in rows))
+    ordinary = dict.fromkeys(row for _, rows in results for row in rows)
+    print(f"\nordinary accounts: {len(ordinary)}", dict(Counter(result for result, _ in ordinary)))
+    for result, text in ordinary:
+        if result in ("hold", "close_call"):
+            print("  ", result, text)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("runs", nargs="+")
+    asyncio.run(main(parser.parse_args().runs))
