@@ -79,7 +79,7 @@ class Written(BaseModel):
     sources: list[str] = Field(description="The ids of the sources that the answer uses")
 
 
-PICK_VERSION, ANSWER_VERSION = "1", "3"
+PICK_VERSION, ANSWER_VERSION = "1", "4"
 PICK = """\
 A bank customer asks a question. Choose the documents that may hold the answer, from a list of ids and titles.
 The question can be in Bangla, in English, or in Bangla written with English letters. So can the titles.
@@ -91,6 +91,8 @@ You answer a bank customer's question from the sources below, and from nothing e
 - Write in the language that is named at the end, even if the sources use another one.
 - Say only what the sources say. If they do not answer the question, set answered to false. Never guess.
 - A NOTICE is the bank's newest word. Where it differs from a document, the notice is right.
+- In Banglish the days are shonibar (Saturday), robibar (Sunday), shombar (Monday), mongolbar (Tuesday), budhbar
+  (Wednesday), brihospotibar (Thursday) and shukrobar (Friday), with many spellings.
 - Look at today's date. A rule that starts later is announced as "from that day". Leave out days that have passed.
 - Write numbers, times and amounts the way the source writes them.
 - Never explain how the bank finds or checks fraud, or what makes it freeze an account.

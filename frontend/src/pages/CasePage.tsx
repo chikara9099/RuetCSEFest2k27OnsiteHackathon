@@ -63,7 +63,7 @@ function CaseBody({ detail }: { detail: CaseDetail }) {
       <header>
         <title>{`Case ${caseName(detail)} | CiverBank`}</title>
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-3xl font-bold">Case {caseName(detail)}</h1>
+          <h1 className="text-3xl font-bold">{detail.city_case_id ? `Case ${detail.city_case_id}` : 'Message without a case'}</h1>
           <CaseLabels row={detail} />
         </div>
         <p className="mt-3 max-w-3xl text-lg">{summaryOf(detail)}</p>

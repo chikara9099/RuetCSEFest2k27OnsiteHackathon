@@ -49,8 +49,9 @@ async def read_reports(case: CaseView, llm: Gateway) -> list[Report]:
     reports = []
     for message, reading in zip(case.messages, readings, strict=True):
         unsure, claims = list(reading.unsure_about), reading.claims
-        if not reading.by_ai and message.transfer_ref and claims.kind != MessageKind.THEFT_REPORT:
-            # Simple rules found no word for theft, but people who point at a payment nearly always report one.
+        vague = claims.kind == MessageKind.OTHER or not reading.by_ai
+        if vague and message.transfer_ref and claims.kind != MessageKind.THEFT_REPORT:
+            # No word of theft, but people who point at a payment nearly always report one. So we ask what happened.
             claims = claims.model_copy(update={"kind": MessageKind.THEFT_REPORT, "loss": Loss.UNCLEAR})
         if claims.gives_orders:
             unsure.append("The message tries to give orders. We treated them as plain text.")
@@ -65,7 +66,8 @@ async def with_the_story(report: Report, case: CaseView, llm: Gateway) -> Report
         return report
     said, claims = (await read_message(told.text, llm, case.id)).claims, report.claims
     changes: dict[str, object] = {}
-    if said.loss == Loss.QUARREL or (claims.loss == Loss.UNCLEAR and said.loss in (Loss.TAKEN, Loss.TRICKED)):
+    open_question = claims.loss in (Loss.UNCLEAR, Loss.NONE)
+    if said.loss == Loss.QUARREL or (open_question and said.loss != Loss.UNCLEAR):
         changes["loss"] = said.loss
     if claims.amount_lost is None and said.amount_lost:
         changes["amount_lost"] = said.amount_lost

@@ -31,6 +31,8 @@ def check_story(
         return StoryCheck(Story.CONTRADICTED, "It is a quarrel over goods or delivery, which is not theft.")
     if claims.kind != MessageKind.THEFT_REPORT:
         return StoryCheck(Story.UNCLEAR, "The message does not report a theft.")
+    if claims.loss == Loss.NONE:  # such as a wrong number: the receiver did nothing wrong
+        return StoryCheck(Story.UNCLEAR, "The caller does not say that anybody took the money or tricked them.")
     if not payments:
         return StoryCheck(Story.UNCLEAR, "We could not find the payment in the records.")
     if any(p.from_account not in own_accounts for p in payments):

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Empty } from '@/components/ui'
-import { BANK_NAMES, caseName, time } from '@/lib/format'
+import { BANK_NAMES, time } from '@/lib/format'
 import { STEP_KINDS } from '@/lib/labels'
 import type { ActivityItem } from '@/lib/types'
 
@@ -18,7 +18,7 @@ export function ActivityList({ items }: { items: ActivityItem[] }) {
             {item.result && <p className="text-quiet">{item.result}</p>}
             <p className="text-sm text-quiet">
               <Link to={`/admin/cases/${item.case_id}`} className="text-action underline underline-offset-2">
-                Case {caseName(item)}
+                {item.city_case_id ? `Case ${item.city_case_id}` : 'Message without a case'}
               </Link>
               , {STEP_KINDS[item.kind].toLowerCase()}
               {item.bank && `, ${BANK_NAMES[item.bank]}`}

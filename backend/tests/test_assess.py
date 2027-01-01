@@ -366,3 +366,19 @@ def test_the_judge_may_put_right_what_a_correction_lowered() -> None:
     fits = Signal(name="story_fits", group=SignalGroup.STORY, points=2, sentence="x")
     lowered = Signal(name="officer_correction", group=SignalGroup.HONEST, points=-1, sentence="x")
     assert allowed_points(says(2), [fits, lowered], already_held=False) == 1
+
+
+async def test_a_wrong_number_is_no_theft_so_the_receiver_keeps_the_money() -> None:
+    """Nobody took the money or tricked the caller, however large the sum is for the receiver."""
+    city = City([pay("TX-1", NOW, 26_000, "BC-1", "BC-2")], {})
+    for loss in (Loss.NONE, Loss.UNCLEAR):
+        claims = {"first": said(MessageKind.THEFT_REPORT, loss), "one digit": said(MessageKind.OTHER)}
+        story = [answered(Info.HOW_IT_HAPPENED, "one digit wrong")]
+        answer = await run(claims, city, messages=[message(ref="TX-1")], answers=story)
+        assert not find(answer, HoldMoney)
+
+
+async def test_a_vague_message_about_a_payment_is_looked_into() -> None:
+    city = City([pay("TX-1", NOW, 26_000, "BC-1", "BC-2")], {})
+    answer = await run({"first": said(MessageKind.OTHER)}, city, messages=[message(ref="TX-1")])
+    assert find(answer, AskCaller) and not find(answer, Reply)

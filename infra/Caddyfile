@@ -4,7 +4,10 @@
 	# The city's events, health and the portal API go to the backend. Never redirect these.
 	@backend path /events /health /api/*
 	handle @backend {
-		reverse_proxy api:8000
+		reverse_proxy api:8000 {
+			# nginx on the server does HTTPS. Without this, the backend thinks that the visitor came over plain HTTP.
+			trusted_proxies private_ranges
+		}
 	}
 
 	# Everything else is the React portal.

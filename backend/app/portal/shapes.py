@@ -12,19 +12,23 @@ Role = Literal["ADMIN", "OFFICER"]
 Viewer = Literal["caller_bank", "path_bank", "admin"]
 
 
+NO_NUL = r"^[^\x00]*$"  # Postgres can't store that character
+
+
 def words(shortest: int, longest: int) -> StringConstraints:
-    return StringConstraints(strip_whitespace=True, min_length=shortest, max_length=longest)
+    return StringConstraints(strip_whitespace=True, min_length=shortest, max_length=longest, pattern=NO_NUL)
 
 
 Email = Annotated[
-    str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=200, pattern=r"^[^@\s]+@[^@\s]+$")
+    str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=200, pattern=r"^[^@\s\x00]+@[^@\s\x00]+$")
 ]
 
 # --- What people send ----------------------------------------------------------
 
 
 class SignIn(BaseModel):
-    email: Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=200)]  # or "admin"
+    # An email, or a plain name such as "admin"
+    email: Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=200, pattern=NO_NUL)]
     password: Annotated[str, StringConstraints(max_length=200)]
 
 
