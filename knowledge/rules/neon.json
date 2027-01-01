@@ -1,0 +1,98 @@
+[
+  {
+    "id": "NEON-freeze",
+    "action": "freeze",
+    "bank": "NEON",
+    "document": "NB-M03",
+    "evidence": ["TRACE"],
+    "up_to": 25000,
+    "gives": "PERMANENT",
+    "quotes": [
+      {
+        "document": "NB-M03",
+        "text": "Up to and including 25,000 Tk, a trace is enough."
+      }
+    ]
+  },
+  {
+    "id": "NEON-freeze-police",
+    "action": "freeze",
+    "bank": "NEON",
+    "document": "NB-M03",
+    "evidence": ["TRACE", "POLICE_REPORT"],
+    "above": 25000,
+    "gives": "PERMANENT",
+    "quotes": [
+      {
+        "document": "NB-M03",
+        "text": "Above 25,000 Tk, the request also needs a police report (GD copy) as a file."
+      }
+    ]
+  },
+  {
+    "id": "NEON-freeze-temporary",
+    "action": "freeze",
+    "bank": "NEON",
+    "document": "NB-C14",
+    "evidence": ["TRACE", "STATEMENT"],
+    "gives": "TEMPORARY",
+    "lasts_minutes": 30,
+    "quotes": [
+      {
+        "document": "NB-C14",
+        "text": "A temporary freeze may be placed without one, for any amount."
+      },
+      {
+        "document": "NB-C14",
+        "text": "The request needs a trace and the caller's statement."
+      },
+      {
+        "document": "NB-C14",
+        "text": "A temporary freeze lasts 30 minutes. Asking again on the same case renews it."
+      }
+    ]
+  },
+  {
+    "id": "NEON-confirm",
+    "action": "confirm",
+    "bank": "NEON",
+    "document": "NB-C14",
+    "evidence": ["TRACE"],
+    "up_to": 25000,
+    "gives": "PERMANENT",
+    "quotes": [
+      {
+        "document": "NB-C14",
+        "text": "Up to 25,000 Tk, a trace is enough."
+      }
+    ]
+  },
+  {
+    "id": "NEON-confirm-police",
+    "action": "confirm",
+    "bank": "NEON",
+    "document": "NB-C14",
+    "evidence": ["POLICE_REPORT"],
+    "above": 25000,
+    "gives": "PERMANENT",
+    "quotes": [
+      {
+        "document": "NB-C14",
+        "text": "Above 25,000 Tk, confirming needs the police report (GD copy)."
+      }
+    ]
+  },
+  {
+    "id": "NEON-release",
+    "action": "release",
+    "bank": "NEON",
+    "document": "NB-M03",
+    "evidence": ["ACCOUNT", "STATEMENT"],
+    "quotes": [
+      {
+        "document": "NB-M03",
+        "text": "A release needs an account check and the customer's statement of where the money came from."
+      }
+    ]
+  }
+]

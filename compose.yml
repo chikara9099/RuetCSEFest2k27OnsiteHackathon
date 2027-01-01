@@ -8,6 +8,7 @@ x-backend: &backend
     DATABASE_URL: postgresql+asyncpg://golden:${POSTGRES_PASSWORD}@db:5432/golden
     COMMIT_SHA: ${COMMIT_SHA:-dev}
   extra_hosts: ["host.docker.internal:host-gateway"]
+  volumes: ["./knowledge:/knowledge:ro"]  # rule cards, for app.answers.load_library
 
 services:
   db:

@@ -1,0 +1,42 @@
+[
+  {
+    "id": "DOEL-freeze",
+    "action": "freeze",
+    "bank": "DOEL",
+    "document": "DW-C11",
+    "evidence": ["TRACE"],
+    "per_request": 50000,
+    "gives": "PERMANENT",
+    "quotes": [
+      {
+        "document": "DW-C11",
+        "text": "One request may freeze up to 50,000 Tk. For more, send separate requests."
+      },
+      {
+        "document": "DW-C11",
+        "text": "Each request needs a trace showing that the reported money reached the wallet."
+      },
+      {
+        "document": "DW-C11",
+        "text": "Requests citing DW-M02 are refused."
+      }
+    ]
+  },
+  {
+    "id": "DOEL-release",
+    "action": "release",
+    "bank": "DOEL",
+    "document": "DW-M02",
+    "evidence": ["ACCOUNT", "STATEMENT"],
+    "quotes": [
+      {
+        "document": "DW-M02",
+        "text": "Account check এবং গ্রাহকের বক্তব্য লাগবে।"
+      },
+      {
+        "document": "DW-C11",
+        "text": "This circular replaces section 1 of DW-M02. The other sections still apply."
+      }
+    ]
+  }
+]

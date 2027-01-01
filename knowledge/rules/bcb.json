@@ -1,0 +1,59 @@
+[
+  {
+    "id": "BCB-freeze",
+    "action": "freeze",
+    "bank": "BCB",
+    "document": "BC-M04",
+    "evidence": ["TRACE"],
+    "up_to": 100000,
+    "gives": "PERMANENT",
+    "one_request_per_case": true,
+    "quotes": [
+      {
+        "document": "BC-M04",
+        "text": "A freeze needs a trace showing that the reported money reached the account."
+      },
+      {
+        "document": "BC-M04",
+        "text": "The desk may freeze up to and including 100,000 Tk on its own authority."
+      },
+      {
+        "document": "BC-M04",
+        "text": "One case gets one freeze request per account."
+      }
+    ]
+  },
+  {
+    "id": "BCB-freeze-approved",
+    "action": "freeze",
+    "bank": "BCB",
+    "document": "BC-M04",
+    "evidence": ["TRACE", "APPROVAL"],
+    "above": 100000,
+    "gives": "PERMANENT",
+    "one_request_per_case": true,
+    "quotes": [
+      {
+        "document": "BC-M04",
+        "text": "A larger amount needs an approval from the duty manager before the request is sent."
+      },
+      {
+        "document": "BC-M04",
+        "text": "One case gets one freeze request per account."
+      }
+    ]
+  },
+  {
+    "id": "BCB-release",
+    "action": "release",
+    "bank": "BCB",
+    "document": "BC-M04",
+    "evidence": ["ACCOUNT", "TRACE"],
+    "quotes": [
+      {
+        "document": "BC-M04",
+        "text": "A release needs an account check and a trace of the payment that was frozen."
+      }
+    ]
+  }
+]

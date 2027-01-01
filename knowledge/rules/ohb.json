@@ -1,0 +1,50 @@
+[
+  {
+    "id": "OHB-freeze",
+    "action": "freeze",
+    "bank": "OHB",
+    "document": "OH-M05",
+    "evidence": ["TRACE", "ACCOUNT"],
+    "gives": "PERMANENT",
+    "night": {
+      "starts": "23:30",
+      "ends": "06:00",
+      "channel": "NIGHT"
+    },
+    "quotes": [
+      {
+        "document": "OH-M05",
+        "text": "A freeze request needs two things: a trace and an account check of the receiving account."
+      },
+      {
+        "document": "OH-M05",
+        "text": "There is no upper limit."
+      },
+      {
+        "document": "OH-C07",
+        "text": "রাত 11:30 থেকে সকাল 6:00 পর্যন্ত মূল ডেস্ক বন্ধ থাকে।"
+      },
+      {
+        "document": "OH-C07",
+        "text": "রাত 11:30-এর আগে NIGHT ব্যবহার করবেন না।"
+      },
+      {
+        "document": "OH-C07",
+        "text": "ভিত্তি হিসেবে OH-M05 উল্লেখ করতে হবে।"
+      }
+    ]
+  },
+  {
+    "id": "OHB-release",
+    "action": "release",
+    "bank": "OHB",
+    "document": "OH-M05",
+    "evidence": ["ACCOUNT", "TRACE"],
+    "quotes": [
+      {
+        "document": "OH-M05",
+        "text": "A release needs an account check and a trace of the frozen payment."
+      }
+    ]
+  }
+]

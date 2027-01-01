@@ -1,0 +1,33 @@
+[
+  {
+    "id": "SKY-freeze",
+    "action": "freeze",
+    "bank": "SKY",
+    "document": "SK-M01",
+    "evidence": ["TRACE", "STATEMENT"],
+    "gives": "PERMANENT",
+    "quotes": [
+      {
+        "document": "SK-M01",
+        "text": "Send a trace and the caller's statement."
+      },
+      {
+        "document": "SK-M01",
+        "text": "There is no amount limit."
+      }
+    ]
+  },
+  {
+    "id": "SKY-release",
+    "action": "release",
+    "bank": "SKY",
+    "document": "SK-M01",
+    "evidence": ["ACCOUNT", "STATEMENT"],
+    "quotes": [
+      {
+        "document": "SK-M01",
+        "text": "Send an account check and the caller's statement of where the money came from."
+      }
+    ]
+  }
+]
