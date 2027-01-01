@@ -1,5 +1,7 @@
+import pytest
 from fastapi.testclient import TestClient
 
+from app.city import events
 from app.main import app
 
 client = TestClient(app, follow_redirects=False)
@@ -20,7 +22,13 @@ def test_we_never_redirect_the_city() -> None:
     assert client.post("/events/", json=CHECK, headers=KEY).status_code == 404
 
 
-def test_an_event_we_did_not_save_is_not_confirmed() -> None:
-    """TODO(A): replace this when events are saved."""
+def test_an_event_we_could_not_save_is_not_confirmed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Then the city sends it again."""
+
+    def no_database() -> None:
+        raise OSError("the database is down")
+
+    monkeypatch.setattr(events, "new_session", no_database)
     event = CHECK | {"run_id": "R-1", "n": 9, "kind": "RUN_ENDED"}
-    assert client.post("/events", json=event, headers=KEY).status_code == 503
+    quiet = TestClient(app, raise_server_exceptions=False)
+    assert quiet.post("/events", json=event, headers=KEY).status_code == 500
