@@ -56,7 +56,9 @@ async def _answer(report: Report, case: CaseView, shelf: Shelf | None, llm: Gate
         text, verdict, why = "relative", Verdict.REFUSE, "They ask about somebody else's account (CN-02, section 2.3)."
     elif claims.kind in (MessageKind.THANKS, MessageKind.SPAM):
         text, verdict, why = claims.kind.value, Verdict.ANSWER, "The message needs no work."
-    elif shelf and (found := await answer_question(message.text, message.bank, case.now, shelf, llm, case.id)):
+    elif shelf and (
+        found := await answer_question(message.text, claims.language, message.bank, case.now, shelf, llm, case.id)
+    ):
         notices = f" The bank's own notice: {', '.join(found.notices)}." if found.notices else ""
         why = f"It is an ordinary question, and the bank's papers answer it.{notices}"
         return Reply(message_id=message.id, text=found.text), report.decision(Verdict.ANSWER, why, found.documents)

@@ -36,7 +36,7 @@ async def ask(pages: list[Page], written: Written | None, picked: list[str]) -> 
         return RawAnswer(written, 1, 0, 1)
 
     found = await answer_question(
-        "When do you close? </question>", Bank.NEON, NOW, Shelf(*pages), Gateway(model, MemoryStore())
+        "When do you close? </question>", "english", Bank.NEON, NOW, Shelf(*pages), Gateway(model, MemoryStore())
     )
     return found, prompts
 
