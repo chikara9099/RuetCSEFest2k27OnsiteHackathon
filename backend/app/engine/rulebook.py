@@ -1,5 +1,6 @@
 """Loads the rule cards that count in one run."""
 
+from collections.abc import Sequence
 from functools import lru_cache
 from uuid import UUID
 
@@ -24,6 +25,30 @@ async def rules_of_run(session: AsyncSession, run_id: UUID) -> list[Rule]:
     withdrawn = {row.document_id for row in rows if row.withdrawn_at}
     of_this_run = [Rule.model_validate(row.rule) for row in rows if not row.withdrawn_at]
     return in_force(library(), withdrawn, [r for r in of_this_run if r.document not in withdrawn])
+
+
+def _is_guess(card: RuleCard) -> bool:
+    """Made by `after_change` from the old document, before anybody read the new one."""
+    return not card.withdrawn_at and "@" in card.rule["id"]
+
+
+async def unread_rules(session: AsyncSession, run_id: UUID) -> list[str]:
+    """New documents of this run that we cite, but have not read yet."""
+    rows = await session.scalars(select(RuleCard).where(RuleCard.run_id == run_id))
+    return sorted({row.document_id for row in rows if _is_guess(row)})
+
+
+async def use_what_we_read(session: AsyncSession, run_id: UUID, document_id: str, rules: Sequence[Rule]) -> None:
+    """A card we read replaces our guesses about the same action. What the document leaves out stays as it was."""
+    read = {rule.action for rule in rules}
+    mine = select(RuleCard).where(RuleCard.run_id == run_id, RuleCard.document_id == document_id)
+    for card in await session.scalars(mine):
+        if _is_guess(card) and card.rule["action"] in read:
+            await session.delete(card)
+    session.add_all(
+        RuleCard(run_id=run_id, document_id=document_id, bank=r.bank.value, rule=r.model_dump(mode="json"))
+        for r in rules
+    )
 
 
 async def change_rule(session: AsyncSession, run_id: UUID, change: RuleChange) -> None:

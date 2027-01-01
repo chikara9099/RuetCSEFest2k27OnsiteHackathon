@@ -1,5 +1,6 @@
 """The line between Engine and Brain: the Engine sends a CaseView, the Brain answers with an Assessment."""
 
+from collections.abc import Sequence
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal, Protocol, Self
@@ -7,6 +8,7 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.answers.rule_cards import Rule
 from app.contracts.city import (
     Attachment,
     Bank,
@@ -80,6 +82,7 @@ class Correction(BaseModel):
     verdict_was: str
     reason: str
     signal_names: list[str]
+    decision_id: UUID | None = None  # the decision that was wrong
 
 
 class CaseView(BaseModel):
@@ -245,6 +248,12 @@ class Assessment(BaseModel):
     money_map: MoneyMap = MoneyMap()
     join_case: UUID | None = None  # this message belongs to that other case
     linked_cases: dict[UUID, str] = {}  # other victims -> the criminal account we share
+
+
+class ReadRule(Protocol):
+    """Turns a bank's new document into rule cards. None if it can't be sure, and then the old cards go on."""
+
+    async def __call__(self, document_id: str, text: str, bank: Bank, before: Sequence[Rule]) -> list[Rule]: ...
 
 
 class Assess(Protocol):

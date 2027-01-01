@@ -21,6 +21,15 @@ VERDICTS = {
     "refuse": "Decided to refuse the request",
 }
 
+WITHOUT_MONEY = {  # the summary of a case with no money to follow. Like `summarise`, it tells nothing about the caller
+    "hold": "A customer reported a theft.",
+    "do_not_hold": "A customer reported a theft, but we found no payment to follow.",
+    "release": "A customer asked us to end a freeze, and it was wrong.",
+    "keep_frozen": "A customer asked us to end a freeze, but the records do not support it.",
+    "answer": "A customer wrote, and a reply was enough.",
+    "refuse": "A customer asked for something that we may not do or tell.",
+}
+
 
 async def save_opinion(session: AsyncSession, file: CaseFile, opinion: Assessment) -> None:
     case_id, now = file.case.id, file.now
@@ -49,6 +58,8 @@ async def save_opinion(session: AsyncSession, file: CaseFile, opinion: Assessmen
         await session.execute(link.on_conflict_do_nothing())
     if opinion.money_map.nodes:
         file.case.summary = summarise(opinion.money_map)
+    elif opinion.decisions and not file.case.summary:
+        file.case.summary = WITHOUT_MONEY[opinion.decisions[0].verdict]
 
 
 async def _save_money_map(session: AsyncSession, case_id: UUID, money: MoneyMap) -> None:

@@ -13,7 +13,7 @@ The Brain never changes anything in the city.
 """
 
 from app.config import get_settings
-from app.contracts.brain import Assess
+from app.contracts.brain import Assess, ReadRule
 
 
 def get_brain() -> Assess:
@@ -25,3 +25,12 @@ def get_brain() -> Assess:
     from app.brain.fake import assess as fake_assess
 
     return fake_assess
+
+
+def get_rule_reader() -> ReadRule | None:
+    """The fake Brain can't read."""
+    if get_settings().brain == "real":
+        from app.brain.assess import read_rule
+
+        return read_rule
+    return None

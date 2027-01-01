@@ -11,17 +11,18 @@ import httpx
 import structlog
 from sqlalchemy import exists, or_, select
 
-from app.brain import get_brain
+from app.brain import get_brain, get_rule_reader
 from app.city.client import CityClient
 from app.city.clock import city_now, real_now
 from app.config import get_settings
-from app.contracts.brain import Assess
-from app.contracts.city import city_event
+from app.contracts.brain import Assess, ReadRule
+from app.contracts.city import RuleChange, city_event
 from app.db.session import new_session
 from app.db.tables import Case, Event, Run
 from app.engine.advance import CaseLoop
 from app.engine.happenings import TooEarly, apply_event
 from app.engine.recovery import catch_up, settle_interrupted
+from app.engine.rulebook import rules_of_run, unread_rules, use_what_we_read
 from app.engine.timers import set_timer, take_due
 
 log = structlog.get_logger()
@@ -30,12 +31,14 @@ WAIT_FOR_MISSING_EVENT = timedelta(seconds=3)
 
 
 class RunLoop:
-    def __init__(self, run_id: UUID, city: CityClient, brain: Assess) -> None:
+    def __init__(self, run_id: UUID, city: CityClient, brain: Assess, read_rule: ReadRule | None = None) -> None:
         self.run_id = run_id
         self._city = city
         self._cases = CaseLoop(city, brain)
         self._working: dict[UUID, asyncio.Task[None]] = {}
         self._look_again: set[UUID] = set()
+        self._read_rule = read_rule
+        self._reading: dict[str, asyncio.Task[None]] = {}  # every new document is read once
 
     async def start(self) -> bool:
         """False if the city no longer knows this run."""
@@ -44,6 +47,7 @@ class RunLoop:
                 (await session.get_one(Run, self.run_id)).status = "ENDED"
             return False
         await settle_interrupted(self.run_id)
+        await self._read_new_rules()
         await self._wake_open_cases()
         return True
 
@@ -94,9 +98,42 @@ class RunLoop:
                 row.processed_at = real_now()
         except TooEarly:
             return False
+        if row.kind == "RULE_CHANGE":
+            await self._read_new_rules()
         for case_id in to_wake:
             self.wake(case_id)
         return True
+
+    # --- a bank's new rule: act on it at once, and read it meanwhile ---
+
+    async def _read_new_rules(self) -> None:
+        if self._read_rule is None:
+            return
+        async with new_session() as session:
+            for document_id in await unread_rules(session, self.run_id):
+                if document_id not in self._reading:
+                    self._reading[document_id] = asyncio.create_task(self._read_one(document_id, self._read_rule))
+
+    async def _read_one(self, document_id: str, read_rule: ReadRule) -> None:
+        """If anything goes wrong, we keep our guess: the old rule under the new name."""
+        try:
+            async with new_session() as session:
+                announced = select(Event.body).where(
+                    Event.run_id == self.run_id,
+                    Event.kind == "RULE_CHANGE",
+                    Event.body["document"]["id"].astext == document_id,
+                )
+                change = RuleChange.model_validate(await session.scalar(announced.limit(1)))
+                before = [r for r in await rules_of_run(session, self.run_id) if r.document == document_id]
+            if not (text := change.document.get("body")):
+                return
+            if rules := await read_rule(document_id, text, change.bank, before):
+                async with new_session() as session, session.begin():
+                    await use_what_we_read(session, self.run_id, document_id, rules)
+                await self._wake_open_cases()
+            log.info("read a new rule", document=document_id, cards=len(rules))
+        except Exception:
+            log.exception("could not read a new rule", document=document_id)
 
     # --- one task for each case, so that a slow one never holds up the others ---
 
@@ -133,7 +170,7 @@ class RunLoop:
 
 
 async def _play(run_id: UUID, city_run_id: str, http: httpx.AsyncClient) -> None:
-    run = RunLoop(run_id, CityClient(http, city_run_id), get_brain())
+    run = RunLoop(run_id, CityClient(http, city_run_id), get_brain(), get_rule_reader())
     log.info("run started", run=city_run_id)
     if await run.start():
         await run.play()
