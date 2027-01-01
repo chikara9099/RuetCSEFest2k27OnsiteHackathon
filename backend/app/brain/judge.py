@@ -106,6 +106,9 @@ def facts_as_text(facts: Facts, signals: Sequence[Signal], story: str) -> str:
         "EARLIER PAYMENTS": [show(line) for line in before] or ["None."],
         "TONIGHT": [show(line) for line in tonight],
     }
+    if facts.connections:
+        near = [f"{labels.setdefault(c.account, f'person {len(labels)}')}: {c.sentence}" for c in facts.connections]
+        parts["ACCOUNTS NEXT TO IT (a bad neighbour proves nothing: honest people also pay crew accounts)"] = near
     return "\n\n".join("\n".join([title, *rows]) for title, rows in parts.items())
 
 
@@ -138,6 +141,8 @@ async def second_look(
     The same account with the same signs is judged once: an opinion that changes with every payment helps nobody.
     """
     question = f"{case_id} {facts.account.account_id} {' '.join(sorted(s.name for s in signals))}"
+    if facts.connections:  # a neighbour that starts to move the money is a new question, its next payment is not
+        question += " " + " ".join(sorted({kind for c in facts.connections for kind in c.kinds}))
     if memory.corrections:
         question += f" {memory.key}"
     text = _fence(facts_as_text(facts, signals, story))

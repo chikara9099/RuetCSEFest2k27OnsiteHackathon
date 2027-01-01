@@ -73,6 +73,15 @@ class Arrival:
 
 
 @dataclass(frozen=True)
+class Connection:
+    """A neighbour on the path of the money, and what it did."""
+
+    account: str
+    sentence: str
+    kinds: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Facts:
     """Everything the points depend on. Collected by suspects.py, so that this file stays pure."""
 
@@ -87,6 +96,7 @@ class Facts:
     linked_victims: int = 0
     shares_phone_with: Sequence[str] = field(default_factory=tuple)
     pays_university: bool = False
+    connections: Sequence[Connection] = ()  # gives no points: only the AI judge reads it
 
 
 def normal_month(account: Account | LimitedAccount, now: datetime) -> int | None:

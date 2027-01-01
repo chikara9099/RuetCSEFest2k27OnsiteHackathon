@@ -281,6 +281,23 @@ Fixed points can be studied and avoided, so officers' corrections change them. T
 
 What this can't do: it changes the worth of signs that we measure, but it never finds a new sign. Officers can mark only wrong decisions so far, so it learns from mistakes alone. We have no real feedback yet, so we can show that it adapts, not that it catches more thieves.
 
+### The graph around an account
+
+Our records already are a graph: accounts are the points and payments are the arrows. Code walks it, because following money must be exact (`backend/app/brain/trace.py`). For a close call, the AI judge also reads what the accounts one step away did with the stolen money (`backend/app/brain/neighbours.py`): kept it, passed it on or cashed it, and whether strangers or another theft report reached them. It needs no extra lookup, gives no points of its own, and shows no account number.
+
+What a regular contact does next is left out. In our first version, a brother who took cash made his honest sister look like crew. Tiny payments in advance don't make a contact regular.
+
+**Measured [tested]** with `backend/tools/check_graph.py`, on 8 invented scenes that were written after the last change, asked 6 times each:
+
+| | Honest people held | Crew accounts missed |
+|---|---|---|
+| Without the graph | 4 of 30 | 18 of 18 |
+| With the graph | 1 of 30 | 1 of 18 |
+
+We wrote the scenes so that the neighbours matter, so real gains will be smaller. None of the 8 practice problems needs the judge.
+
+**Rejected: a graph database.** It is a second store to run and to keep in step, and we only look a few steps along the money. We would add one to search for gangs across millions of accounts.
+
 ### How we evaluate the AI judge
 
 Officers' feedback is one source of five, because it is late, rare and can be wrong:

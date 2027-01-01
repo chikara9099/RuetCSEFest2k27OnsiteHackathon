@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from datetime import timedelta
 from uuid import UUID, uuid5
 
+from app.brain.neighbours import connections
 from app.brain.reported import SMALL
 from app.brain.signals import DOCUMENTS, MANY_PIECES, SOON, Arrival, Facts, Level, Story, find_signals, level, total
 from app.brain.trace import Trail
@@ -39,6 +40,7 @@ async def collect_facts(
         if isinstance(account, Account):
             phones[account.phone].append(account.account_id)
 
+    by_name, lines = dict(zip(names, accounts, strict=True)), dict(zip(names, histories, strict=True))
     universities = {a.account_id for a in accounts if a.type.upper() in ("UNIVERSITY", "COLLEGE")}
 
     def facts(name: str, account: Account | LimitedAccount, history: Sequence) -> Facts:
@@ -60,6 +62,7 @@ async def collect_facts(
             linked_victims=(linked_victims or {}).get(name, 0),
             shares_phone_with=[other for other in same_phone if other != name],
             pays_university=any(e.from_account == name and e.to_account in universities for e in edges),
+            connections=connections(name, edges, by_name, lines, linked_victims or {}),
         )
 
     return [facts(*row) for row in zip(names, accounts, histories, strict=True)]
