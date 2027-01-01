@@ -1,5 +1,6 @@
 """The only code that talks to OpenAI."""
 
+from base64 import b64encode
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -22,17 +23,25 @@ class RawAnswer:
 
 
 class Caller(Protocol):
-    async def __call__(self, model: Model, system: str, user: str, answer: type[BaseModel]) -> RawAnswer: ...
+    async def __call__(
+        self, model: Model, system: str, user: str, answer: type[BaseModel], images: tuple[bytes, ...]
+    ) -> RawAnswer: ...
 
 
 def openai_caller(api_key: str) -> Caller:
     client = AsyncOpenAI(api_key=api_key, max_retries=0)  # the gateway decides about second tries
 
-    async def call(model: Model, system: str, user: str, answer: type[BaseModel]) -> RawAnswer:
+    async def call(
+        model: Model, system: str, user: str, answer: type[BaseModel], images: tuple[bytes, ...]
+    ) -> RawAnswer:
+        content: Any = [{"type": "input_text", "text": user}]
+        for image in images:
+            url = f"data:image/png;base64,{b64encode(image).decode()}"
+            content.append({"type": "input_image", "image_url": url, "detail": "high"})
         reasoning: Any = {"effort": model.effort}
         response = await client.responses.parse(
             model=model.name,
-            input=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+            input=[{"role": "system", "content": system}, {"role": "user", "content": content}],
             text_format=answer,
             reasoning=reasoning,
             store=False,

@@ -19,7 +19,9 @@ import httpx
 from app.brain.llm import Gateway
 from app.brain.llm.openai_caller import openai_caller
 from app.brain.llm.store import MemoryStore
+from app.brain.proof import check_file
 from app.brain.read import read_message
+from app.brain.read_file import read_file
 from app.brain.reported import Claim, pick_reported
 from app.brain.signals import Arrival, Facts, Story, find_signals, level, total
 from app.brain.story import check_story
@@ -56,12 +58,21 @@ async def check(run: str) -> tuple[list[str], list[tuple[str, str]]]:
         at = datetime.fromisoformat(message["at"])
         city.now = at + timedelta(minutes=2)
         history = [line for a in message["customer"]["accounts"] for line in await city.transfers(a)]
-        reading = None
+        reading, quoted = None, message["transfer_ref"]
         if story == "read":
             llm = Gateway(openai_caller(get_settings().openai_api_key.get_secret_value()), MemoryStore())
             reading = await read_message(message["text"], llm)
             claim = Claim(reading.claims.amount_lost, reading.claims.payment_count)
-        picked = pick_reported(history, at, message["transfer_ref"], claim)
+            for file in message["attachments"]:
+                content = (await city.get(f"files/{file['id']}")).raise_for_status().content
+                seen = await read_file(content, llm)
+                if seen.claims:
+                    proof = check_file(seen.claims, history, message["customer"]["accounts"])
+                    quoted = quoted or proof.ref
+                    rows.append(
+                        f"file {file['name']}: {proof.proof} {proof.ref} {[*proof.reasons, *seen.unsure_about]}"
+                    )
+        picked = pick_reported(history, at, quoted, claim)
         reported = [t for ref in picked.refs if (t := await city.transfer(ref))]
         if reading:
             said = reading.claims

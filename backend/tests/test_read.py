@@ -38,7 +38,7 @@ class FakeModels:
         self.plan = plan
         self.asked: list[str] = []
 
-    async def __call__(self, model: Model, system: str, user: str, answer: type) -> RawAnswer:
+    async def __call__(self, model: Model, system: str, user: str, answer: type, images: tuple) -> RawAnswer:
         self.asked.append(model.name)
         seconds, value = self.plan[model.name]
         await asyncio.sleep(seconds)

@@ -325,7 +325,7 @@ The `bank_facts` table stores what we **measure** for each bank: how long a free
 | Job | Model | Gets | Returns | If it fails |
 |---|---|---|---|---|
 | `read_message` | small | Text, the caller's own account ids | Kind, claims, story type, language, and a ready reply for a simple "thanks" | Keyword and number rules, marked "read without AI" |
-| `read_file` | small, vision | The PDF pages as images | Kind of file, amount, time, ids, "can't read" flag | Backup model, then mark unsure |
+| `read_file` | files, vision | The PDF pages as images | Kind of file, ids, amount, date and time as written, "hard to read" flag | Backup model, then mark unsure |
 | `judge` | **large** | Signs for and against, both stories | Verdict, reasons, doubts, ±2 points | Keep the score, wait for more evidence |
 | `answer_question` | small | Chosen documents and live notices | Answer and the document ids used | Say we are not sure and name the bank's contact |
 | `write_explanation` | small | A sheet of facts this reader may see | Message to the caller, report to the bank | Template |
@@ -338,6 +338,7 @@ We use the **OpenAI API only**, through the official `openai` package. Prices ar
 | Role | First choice | Backup |
 |---|---|---|
 | Small | `gpt-6-luna` ($0.10 in, $0.50 out), effort `none` | `gpt-6.1-terra` ($1 in, $5 out), effort `low` |
+| Files | `gpt-6.1-terra`, effort `low` | `gpt-6.2-sol`, effort `medium` |
 | Large | `gpt-6.2-sol` ($2 in, $10 out), effort `medium` | `gpt-6.3-astra` ($8 in, $40 out), effort `medium` |
 
 These are candidates, not a verdict. When the key arrives, B runs 20 of our own messages and 2 scans through them and keeps the cheapest model that reads Banglish correctly. We start the large role with Sol, because it costs a quarter of Astra, and switch only if Astra judges our close calls clearly better.
@@ -347,6 +348,8 @@ How we call it:
 - `client.responses.parse(model=..., input=..., text_format=OurModel)` returns our Pydantic model in `response.output_parsed`.
 - Before using an answer, check for a refusal and for status `incomplete`. Both count as a failure and go to the backup.
 - We measured the small models on 44 messages of our own (`tools/check_reading.py`). `gpt-6-luna` without reasoning read as well as `gpt-6.1-terra`, in 1 to 2 seconds instead of 2 to 3, at a tenth of the price. So it goes first.
+- Files do not go to `gpt-6-luna`: on our 11 test scans (`tools/check_files.py`) it took the sign ৳ for the digit ৮ and read ৳62,000 as 862,000. `gpt-6.1-terra` read every value correctly.
+- The model copies a date as it is written, and code converts it. The small model once made the year 501 out of 05/01/2027.
 - Set `reasoning.effort` every time. If we leave it out, it is `medium`, which is slower than simple reading needs.
 - Don't send `temperature`. We could not confirm that these models accept it.
 - Send `store=False`, so OpenAI doesn't keep our requests as stored responses.
